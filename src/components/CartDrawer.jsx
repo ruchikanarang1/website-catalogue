@@ -506,17 +506,25 @@ function CartStep({ cart, onQuantityChange, onRemove, total, orange, navy }) {
       {cart.map((item) => (
         <div
           key={item.cartItemId}
+          onClick={() => {
+            window.location.href = `/products?product=${encodeURIComponent(item.id || '')}`;
+          }}
           style={{
             display: 'flex',
             gap: '1rem',
             padding: '1rem',
             background: '#f8fafc',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0'
+            border: '1px solid #e2e8f0',
+            cursor: 'pointer'
           }}
         >
           {/* Product Image */}
-          <div style={{
+          <div
+            onClick={() => {
+                window.location.href = `/products?product=${encodeURIComponent(item.id || '')}`;
+            }}
+            style={{
             width: '80px',
             height: '80px',
             flexShrink: 0,
@@ -525,7 +533,8 @@ function CartStep({ cart, onQuantityChange, onRemove, total, orange, navy }) {
             background: '#e2e8f0',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center'
+            justifyContent: 'center',
+            cursor: 'pointer'
           }}>
             {item.image_url ? (
               <img
@@ -543,11 +552,16 @@ function CartStep({ cart, onQuantityChange, onRemove, total, orange, navy }) {
           </div>
 
           <div style={{ flex: 1 }}>
-            <h3 style={{
+            <h3
+              onClick={() => {
+                    window.location.href = `/products?product=${encodeURIComponent(item.id || '')}`;
+              }}
+              style={{
               margin: '0 0 0.5rem',
               fontSize: '0.95rem',
               fontWeight: 700,
-              color: navy
+              color: navy,
+              cursor: 'pointer'
             }}>
               {item.name}
             </h3>

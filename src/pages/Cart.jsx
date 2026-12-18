@@ -277,18 +277,24 @@ Could you please provide the pricing and availability?`;
                   key={item.cartItemId}
                   style={{
                     background: 'white',
-                    borderRadius: '4px',
-                    padding: '1.25rem',
-                    border: '1px solid #e5e7eb',
+                    borderRadius: '10px',
+                    padding: '1rem',
+                    border: '1px solid var(--line, #E6DFD5)',
                     display: 'flex',
-                    gap: '1.25rem',
+                    flexWrap: 'wrap',
+                    gap: '1rem',
+                    maxWidth: '100%',
+                    boxSizing: 'border-box',
                     transition: 'box-shadow 0.2s'
                   }}
                   onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'}
                   onMouseLeave={(e) => e.currentTarget.style.boxShadow = 'none'}
                 >
                   {/* Product Image */}
-                  <div style={{
+                  <div
+                    onClick={() => navigate(`/products?search=${encodeURIComponent(item.name || '')}`)}
+                    title="View product"
+                    style={{
                     width: '100px',
                     height: '100px',
                     flexShrink: 0,
@@ -298,7 +304,8 @@ Could you please provide the pricing and availability?`;
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    border: '1px solid #e5e7eb'
+                    border: '1px solid #e5e7eb',
+                    cursor: 'pointer'
                   }}>
                     {item.image_url ? (
                       <img
@@ -322,8 +329,11 @@ Could you please provide the pricing and availability?`;
                       fontSize: '1.125rem',
                       fontWeight: 600,
                       color: navy,
-                      letterSpacing: '-0.01em'
-                    }}>
+                      letterSpacing: '-0.01em',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => navigate(`/products?search=${encodeURIComponent(item.name || '')}`)}
+                    >
                       {item.name}
                     </h3>
                     {item.category && (
@@ -671,7 +681,7 @@ Could you please provide the pricing and availability?`;
                   }}
                   onMouseEnter={(e) => {
                     if (!loading && user) {
-                      e.currentTarget.style.background = '#b91c1c';
+                      e.currentTarget.style.background = '#4A201B';
                     }
                   }}
                   onMouseLeave={(e) => {

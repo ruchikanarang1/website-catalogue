@@ -43,6 +43,14 @@ export default function Products() {
   }, [location.search]);
 
   useEffect(() => {
+    const productId = new URLSearchParams(location.search).get('product');
+    if (productId && products.length > 0) {
+      const match = products.find((p) => String(p.id) === String(productId));
+      if (match) setSelectedProduct(match);
+    }
+  }, [location.search, products]);
+
+  useEffect(() => {
     if (!companyId) {
       setLoading(false);
       return;

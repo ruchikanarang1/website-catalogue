@@ -12,7 +12,7 @@ export default function ProductModal({ isOpen, onClose, product }) {
   const [descExpanded, setDescExpanded] = useState(false);
   const [companyPhone, setCompanyPhone] = useState('');
 
-  const allImages = product ? [product.image_url, ...(product.images || [])].filter(Boolean) : [];
+  const allImages = product ? Array.from(new Set([product.image_url, ...(product.images || [])].filter(Boolean))) : [];
 
   useEffect(() => {
     if (product && (!product.price || Number(product.price) === 0)) {
@@ -162,8 +162,8 @@ Could you please provide the pricing and availability?`;
           background: 'white',
           borderRadius: window.innerWidth <= 768 ? '16px 16px 0 0' : '8px',
           width: '100%',
-          maxWidth: '600px',
-          maxHeight: window.innerWidth <= 768 ? '85vh' : '90vh',
+          maxWidth: '640px',
+          maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.1)',
@@ -205,23 +205,99 @@ Could you please provide the pricing and availability?`;
         </div>
 
         {/* Product Info Summary */}
+        {/* Scrollable Body */}
+        <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+        {/* Product Header Info */}
         <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderBottom: '1px solid #e5e7eb' }}>
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            <div
-              onClick={() => {
-                if (allImages.length > 0) {
-                  setCurrentImageIndex(0);
-                  setIsCarouselOpen(true);
-                }
-              }}
-              style={{
-                width: '110px', height: '110px', borderRadius: '6px', overflow: 'hidden', background: '#f8fafc', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', cursor: allImages.length > 0 ? 'pointer' : 'default'
-              }}
-            >
-              {allImages.length > 0 ? (
-                <img src={allImages[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '0.25rem' }} />
-              ) : (
-                <Package size={40} color="#94a3b8" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+              <div
+                onClick={() => {
+                  if (allImages.length > 0) {
+                    setCurrentImageIndex(0);
+                    setIsCarouselOpen(true);
+                  }
+                }}
+                style={{
+                  position: 'relative', width: '100%', aspectRatio: '4 / 5', maxHeight: '38vh', borderRadius: '10px', overflow: 'hidden', background: '#FFFFFF', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #E6DFD5'
+                }}
+              >
+                {allImages.length > 0 ? (
+                  <>
+                    <img src={allImages[currentImageIndex] || allImages[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '0.25rem' }} />
+                    {allImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Previous image"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCurrentImageIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
+                          }}
+                          style={{
+                            position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)',
+                            width: '34px', height: '34px', borderRadius: '50%',
+                            background: 'rgba(255, 255, 255, 0.92)', border: '1px solid #E6DFD5',
+                            color: '#281713', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+                          }}
+                        >
+                          <ChevronLeft size={18} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Next image"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCurrentImageIndex((prev) => (prev + 1) % allImages.length);
+                          }}
+                          style={{
+                            position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
+                            width: '34px', height: '34px', borderRadius: '50%',
+                            background: 'rgba(255, 255, 255, 0.92)', border: '1px solid #E6DFD5',
+                            color: '#281713', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+                          }}
+                        >
+                          <ChevronRight size={18} />
+                        </button>
+                      </>
+                    )}
+                    {allImages.length > 1 && (
+                      <span style={{
+                        position: 'absolute', bottom: '4px', right: '4px',
+                        background: 'rgba(15, 23, 42, 0.75)', color: '#fff',
+                        fontSize: '0.65rem', fontWeight: 700, padding: '1px 5px', borderRadius: '4px'
+                      }}>
+                        +{allImages.length - 1}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <Package size={40} color="#94a3b8" />
+                )}
+              </div>
+              {allImages.length > 1 && (
+                <div style={{ display: 'flex', gap: '0.4rem', maxWidth: '100%', overflowX: 'auto', paddingBottom: '2px' }}>
+                  {allImages.map((imgUrl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setCurrentImageIndex(idx);
+                        setIsCarouselOpen(true);
+                      }}
+                      style={{
+                        width: '52px', height: '52px', padding: '3px', borderRadius: '6px',
+                        border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', flexShrink: 0,
+                        overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}
+                      title={`View image ${idx + 1}`}
+                    >
+                      <img src={imgUrl} alt={`${product.name} ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             <div style={{ flex: 1 }}>
@@ -344,7 +420,9 @@ Could you please provide the pricing and availability?`;
                             updateRowQuantity(idx, isNaN(val) ? 0 : val);
                           }}
                           style={{
-                            width: '60px',
+                            width: '72px',
+                            height: '38px',
+                            fontSize: '0.95rem',
                             padding: '0.4rem',
                             border: '1px solid #cbd5e1',
                             borderRadius: '6px',
@@ -384,6 +462,7 @@ Could you please provide the pricing and availability?`;
               </table>
             );
           })()}
+        </div>
         </div>
 
         {/* Footer */}
