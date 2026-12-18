@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export default function InstallAppToast() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -19,19 +19,33 @@ export default function InstallAppToast() {
 
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
+      window.__deferredInstallPrompt = e;
       setDeferredPrompt(e);
       setVisible(true);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    const handleEarlyPrompt = () => {
+      if (window.__deferredInstallPrompt) {
+        setDeferredPrompt(window.__deferredInstallPrompt);
+        setVisible(true);
+      }
+    };
 
-    // On iOS Safari (which doesn't fire beforeinstallprompt), show quick tip toast
+    if (window.__deferredInstallPrompt) {
+      setDeferredPrompt(window.__deferredInstallPrompt);
+      setVisible(true);
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('pwa-install-available', handleEarlyPrompt);
+
     let iosTimer;
     if (iosDevice) {
-      iosTimer = setTimeout(() => setVisible(true), 1500);
+      iosTimer = setTimeout(() => setVisible(true), 1200);
     }
 
     const handleAppInstalled = () => {
+      window.__deferredInstallPrompt = null;
       setVisible(false);
       setDeferredPrompt(null);
     };
@@ -39,18 +53,21 @@ export default function InstallAppToast() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('pwa-install-available', handleEarlyPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
       if (iosTimer) clearTimeout(iosTimer);
     };
   }, []);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    const promptEvent = deferredPrompt || window.__deferredInstallPrompt;
+    if (!promptEvent) return;
+    promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
     if (outcome === 'accepted') {
       setVisible(false);
     }
+    window.__deferredInstallPrompt = null;
     setDeferredPrompt(null);
   };
 
@@ -70,13 +87,13 @@ export default function InstallAppToast() {
         transform: 'translateX(-50%)',
         zIndex: 1100,
         width: 'calc(100% - 24px)',
-        maxWidth: '380px',
+        maxWidth: '390px',
         background: '#17283D',
         color: '#ffffff',
-        borderRadius: '14px',
+        borderRadius: '16px',
         padding: '10px 12px',
-        boxShadow: '0 10px 28px rgba(0, 0, 0, 0.25)',
-        border: '1px solid rgba(197, 164, 93, 0.35)',
+        boxShadow: '0 12px 30px rgba(0, 0, 0, 0.28)',
+        border: '1px solid rgba(197, 164, 93, 0.4)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -84,22 +101,20 @@ export default function InstallAppToast() {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-        <div
+        <img
+          src="/Poonam Stainless Steel Logo.png"
+          alt="App Badge"
           style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            background: 'rgba(197, 164, 93, 0.18)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            width: '36px',
+            height: '36px',
+            borderRadius: '10px',
+            objectFit: 'cover',
             flexShrink: 0,
+            border: '1px solid rgba(255,255,255,0.15)',
           }}
-        >
-          <Download size={16} color="#C5A45D" />
-        </div>
+        />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.2 }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 700, lineHeight: 1.2 }}>
             Install App
           </div>
           <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.75)', lineHeight: 1.25 }}>
@@ -120,8 +135,8 @@ export default function InstallAppToast() {
               color: '#0D1D30',
               border: 'none',
               borderRadius: '999px',
-              padding: '5px 12px',
-              fontSize: '0.72rem',
+              padding: '6px 13px',
+              fontSize: '0.73rem',
               fontWeight: 700,
               cursor: 'pointer',
             }}

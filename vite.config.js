@@ -9,6 +9,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
+      devOptions: {
+        enabled: true,
+        type: 'module',
+      },
       includeAssets: ['Poonam Stainless Steel Logo.png'],
       manifest: {
         name: 'Poonam Stainless Steel',
