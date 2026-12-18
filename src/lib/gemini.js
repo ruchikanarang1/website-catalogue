@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL || "gemini-2.0-flash";
+const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL || "gemini-3.1-flash-lite";
 const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
 
 export const parseOrderWithGemini = async (input, products) => {
@@ -89,11 +89,11 @@ RETURN ONLY THE JSON ARRAY:`;
         const result = await model.generateContent(prompt);
         const response = await result.response;
         const text = response.text();
-        
+
         // Robustly extract JSON array from response (handles markdown blocks, extra text)
         const jsonMatch = text.match(/\[[\s\S]*\]/);
         if (!jsonMatch) return null;
-        
+
         const parsed = JSON.parse(jsonMatch[0]);
         return Array.isArray(parsed) ? parsed : null;
     } catch (error) {
