@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL || "gemini-2.0-flash";
 const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
 
 export const parseOrderWithGemini = async (input, products) => {
@@ -10,7 +11,7 @@ export const parseOrderWithGemini = async (input, products) => {
     }
 
     try {
-        const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+        const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
 
         // Robustly extract sizes from various possible formats in the database schema
         const productContext = products.map(p => {
@@ -69,8 +70,9 @@ PARSING & MATCHING RULES:
 1. Extract quantity (resolving words like "dozen" to 12, "ek" to 1, "rendu" to 2, etc.), raw product name, brand (if specified), and size/volume (if specified).
 2. Match each item to the closest product in the PRODUCT CATALOGUE by checking name, brand, category, or semantic similarity.
 3. If a size is mentioned (e.g. "14 inch", "no.12", "5 Litres", "10 size"), extract it and include it exactly in "selectedSize". It must match one of the sizes in the matched product's sizes array if possible, or represent the closest volume/dimension description.
-4. If no clear match is found in the catalogue for a specific item, set "product_id" to null and "confidence" to 0.
-5. Return ONLY a valid JSON array. Do not wrap in markdown blocks, do not write explanations, and do not include extra commentary.
+4. MULTI-SIZE & RANGE EXPANSION: If the customer asks for "all sizes" / "sabhi size" / "saare size" / "full set", or gives a list of sizes (e.g. "size 1, 2, 3, 4, 5") or a range (e.g. "size 0 to 5", "ek se 5"), return a SEPARATE JSON object for EACH matching size in that product's "sizes" array (each with its own "selectedSize" and the requested "quantity").
+5. If no clear match is found in the catalogue for a specific item, set "product_id" to null and "confidence" to 0.
+6. Return ONLY a valid JSON array. Do not wrap in markdown blocks, do not write explanations, and do not include extra commentary.
 
 EXAMPLE INPUT:
 "2 topa no.12, rendu commercial kadhai, and 3 dozen katori 3 inch"

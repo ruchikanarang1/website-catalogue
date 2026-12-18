@@ -85,31 +85,39 @@ function App() {
             <Navbar />
             <CartDrawer />
             <ProfileIncompletePrompt />
-            
+
             {/* AI Assistant FAB */}
             <button
               onClick={() => setIsAIOpen(true)}
+              aria-label="Open AI smart order assistant"
+              className="ai-fab-btn"
               style={{
                 position: 'fixed',
-                bottom: '2rem',
-                right: '2rem',
+                bottom: '4.75rem',
+                right: '1.25rem',
                 zIndex: 1000,
-                width: '60px',
-                height: '60px',
+                width: '54px',
+                height: '54px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
-                border: 'none',
-                boxShadow: '0 10px 25px rgba(59, 130, 246, 0.4)',
+                background: '#612C25',
+                border: '1px solid rgba(255,255,255,0.2)',
+                boxShadow: '0 8px 24px rgba(40, 23, 19, 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                transition: 'transform 0.2s',
+                transition: 'transform 0.2s, background 0.2s',
               }}
-              onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-              onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'scale(1.05)';
+                e.currentTarget.style.background = '#281713';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'scale(1)';
+                e.currentTarget.style.background = '#612C25';
+              }}
             >
-              <Sparkles size={28} color="white" />
+              <Sparkles size={24} color="white" />
             </button>
 
             {/* AI Assistant Modal */}
@@ -131,7 +139,7 @@ function App() {
             )}
 
             <Routes>
-              <Route path="/" element={<Home />} />
+              <Route path="/" element={<Home onOpenAI={() => setIsAIOpen(true)} />} />
               <Route path="/products" element={<Products />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/about" element={<About />} />

@@ -1,13 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Shield, Clock, Award, TrendingUp, Phone, Mail, MapPin, CheckCircle } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Shield,
+  Truck,
+  Layers,
+  Zap,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  Package,
+  Sparkles,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { detectCompanyFromDomain } from '../lib/domainDetection';
 import ProductCard from '../components/ProductCard';
+import ProductModal from '../components/ProductModal';
 import ScrollHero from '../components/ScrollHero';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+
+const trustPillars = [
+  { icon: Shield, title: 'Certified Quality' },
+  { icon: Truck, title: 'Reliable Supply' },
+  { icon: Layers, title: 'Bulk Ordering' },
+  { icon: Zap, title: 'Quick Reorders' },
+];
 
 const stats = [
   { value: '20+', label: 'Years Experience' },
@@ -16,32 +35,35 @@ const stats = [
   { value: '99%', label: 'On-Time Delivery' },
 ];
 
-const whyUs = [
-  { icon: Shield, title: 'Certified Quality', desc: 'All products meet ISI and industry standards. We never compromise on material grade.' },
-  { icon: Clock, title: 'Fast Turnaround', desc: 'Same-day dispatch for in-stock items. Bulk orders fulfilled within 48 hours.' },
-  { icon: Award, title: 'Trusted Supplier', desc: 'Preferred vendor for contractors, builders, and industrial clients across the region.' },
-  { icon: TrendingUp, title: 'Competitive Pricing', desc: 'Direct from manufacturer pricing with volume discounts for regular buyers.' },
-];
-
-
-
-export default function Home() {
+export default function Home({ onOpenAI }) {
   const companyId = detectCompanyFromDomain();
   const { addItem } = useCart();
   const { profile } = useAuth();
-  const navigate = useNavigate();
+
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [newArrivals, setNewArrivals] = useState([]);
   const [company, setCompany] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const [showRepeatToast, setShowRepeatToast] = useState(false);
 
   useEffect(() => {
     if (!companyId) return;
     const load = async () => {
       const [{ data: products }, { data: na }, { data: comp }] = await Promise.all([
-        supabase.from('products').select('*').eq('company_id', companyId).limit(8),
-        supabase.from('products').select('*').eq('company_id', companyId).eq('is_new_arrival', true).limit(8),
-        supabase.from('companies').select('*').eq('id', companyId).single()
+        supabase
+          .from('products')
+          .select('*')
+          .eq('company_id', companyId)
+          .neq('show_on_website', false)
+          .limit(24),
+        supabase
+          .from('products')
+          .select('*')
+          .eq('company_id', companyId)
+          .eq('is_new_arrival', true)
+          .neq('show_on_website', false)
+          .limit(10),
+        supabase.from('companies').select('*').eq('id', companyId).single(),
       ]);
       setFeaturedProducts(products || []);
       setNewArrivals(na || []);
@@ -58,7 +80,6 @@ export default function Home() {
             .from('orders')
             .select('*', { count: 'exact', head: true })
             .eq('customer_email', profile.email);
-            
           if (count > 0) {
             setShowRepeatToast(true);
           }
@@ -70,250 +91,714 @@ export default function Home() {
     }
   }, [profile]);
 
+  // Dynamically derive categories from the company's actual products (deduped case-insensitively)
+  const categories = useMemo(() => {
+    const map = new Map();
+    for (const prod of featuredProducts) {
+      const rawCat = prod.category?.trim();
+      if (!rawCat || rawCat.toLowerCase() === 'uncategorized') continue;
+      const key = rawCat.toLowerCase();
+      const img =
+        prod.image_url ||
+        (Array.isArray(prod.images) && prod.images.length > 0 ? prod.images[0] : null);
+      if (!map.has(key)) {
+        map.set(key, { name: rawCat, image: img, count: 1 });
+      } else {
+        const existing = map.get(key);
+        existing.count += 1;
+        if (!existing.image && img) {
+          existing.image = img;
+        }
+      }
+    }
+    return Array.from(map.values()).slice(0, 5);
+  }, [featuredProducts]);
+
   const companyName = company?.name || 'Poonam Stainless Steel';
   const companyPhone = company?.phone || '';
   const companyEmail = company?.email || '';
   const companyCity = company?.city || '';
+  const heroFallbackImg = featuredProducts.find((p) => p.image_url)?.image_url || null;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#fff', fontFamily: "'Inter', -apple-system, sans-serif", color: '#111', display: 'flex', flexDirection: 'column' }}>
-      {/* ── Scroll-driven 3D Hero ── */}
-      <ScrollHero companyName={companyName} companyPhone={companyPhone} />
+    <div style={{ minHeight: '100vh', background: 'var(--paper)', color: 'var(--ink)', display: 'flex', flexDirection: 'column' }}>
+      {/* Seamless Editorial Hero */}
+      <ScrollHero companyName={companyName} heroImage={heroFallbackImg} />
 
-      {/* ── Stats ── */}
-      <section style={{ background: '#DC2626', padding: '2rem' }} className="stats-section">
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem' }}>
-          {stats.map(s => (
-            <div key={s.label} style={{ textAlign: 'center', padding: '0.5rem' }}>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'white', lineHeight: 1 }}>{s.value}</div>
-              <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.8)', marginTop: '0.25rem', fontWeight: 500 }}>{s.label}</div>
+      {/* AI Smart Order Rounded Bar (Directly below Hero) */}
+      <section
+        style={{
+          background: '#FFFFFF',
+          borderBottom: '1px solid var(--line)',
+          padding: '0.85rem clamp(1rem, 3vw, 2rem)',
+        }}
+      >
+        <div style={{ maxWidth: '1320px', margin: '0 auto' }}>
+          <button
+            type="button"
+            onClick={onOpenAI}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.85rem',
+              background: '#FAF7F2',
+              border: '1px solid var(--line)',
+              borderRadius: '999px',
+              padding: '0.55rem 0.65rem 0.55rem 1rem',
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'border-color 0.2s var(--ease-editorial), background 0.2s var(--ease-editorial)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = 'var(--oxblood)';
+              e.currentTarget.style.background = '#F4EFE7';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = 'var(--line)';
+              e.currentTarget.style.background = '#FAF7F2';
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+              <span
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  background: 'var(--oxblood)',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Sparkles size={15} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink)' }}>
+                  AI Smart Order
+                </span>
+                <span
+                  className="ai-bar-subtext"
+                  style={{ fontSize: '0.82rem', color: 'rgba(40, 23, 19, 0.65)', marginLeft: '0.5rem' }}
+                >
+                  — Type or paste your utensil list to build your cart automatically
+                </span>
+              </div>
+            </div>
+
+            <span
+              style={{
+                background: 'var(--ink)',
+                color: '#FFFFFF',
+                borderRadius: '999px',
+                padding: '0.45rem 0.95rem',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>Try Now</span>
+              <ArrowRight size={13} />
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* Bright White Trust Strip */}
+      <section
+        style={{
+          background: '#FFFFFF',
+          borderBottom: '1px solid var(--line)',
+        }}
+      >
+        <div
+          className="trust-strip-grid"
+          style={{
+            maxWidth: '1320px',
+            margin: '0 auto',
+            padding: '1rem clamp(1rem, 3vw, 2rem)',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '0.75rem',
+          }}
+        >
+          {trustPillars.map((pillar, idx) => {
+            const Icon = pillar.icon;
+            return (
+              <div
+                key={pillar.title}
+                className="trust-pillar-item"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.6rem',
+                  padding: '0.25rem 0.5rem',
+                  borderRight: idx < 3 ? '1px solid var(--line)' : 'none',
+                }}
+              >
+                <Icon size={17} strokeWidth={1.5} color="#612C25" />
+                <span style={{ fontSize: '0.84rem', fontWeight: 500, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
+                  {pillar.title}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* "Order Again" Banner (Desktop & Mobile) */}
+      <section className="order-again-section" style={{ padding: '1.25rem clamp(1rem, 3vw, 2rem) 0', background: '#FAF7F2' }}>
+        <div style={{ maxWidth: '1320px', margin: '0 auto' }}>
+        <Link
+          to="/orders"
+          style={{
+            background: 'var(--ink)',
+            color: '#FFFFFF',
+            borderRadius: '10px',
+            padding: '0.95rem 1.15rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            position: 'relative',
+            overflow: 'hidden',
+          }}
+        >
+          <img
+            src="/order-again-banner.png"
+            alt=""
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 1,
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(90deg, rgba(24, 15, 13, 0.72) 0%, rgba(24, 15, 13, 0.25) 55%, rgba(24, 15, 13, 0.05) 100%)',
+              pointerEvents: 'none',
+            }}
+          />
+          <div style={{ position: 'relative', zIndex: 1 }}>
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontStyle: 'italic',
+                fontSize: '1.35rem',
+                fontWeight: 500,
+                color: '#FFFFFF',
+                lineHeight: 1.1,
+              }}
+            >
+              Order Again
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.82)', marginTop: '0.2rem' }}>
+              Reorder your frequently purchased items in one tap.
+            </div>
+          </div>
+          <span
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255,255,255,0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              position: 'relative',
+              zIndex: 1,
+            }}
+          >
+            <ArrowRight size={15} />
+          </span>
+        </Link>
+        </div>
+      </section>
+
+      {/* Explore by Category — "Our Range" */}
+      {categories.length > 0 && (
+        <section
+          style={{
+            background: '#FAF7F2',
+            borderBottom: '1px solid var(--line)',
+            padding: 'clamp(2rem, 4vw, 3.25rem) clamp(1rem, 3vw, 2rem)',
+          }}
+        >
+          <div style={{ maxWidth: '1320px', margin: '0 auto' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                marginBottom: '1.5rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <p
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    letterSpacing: '0.2em',
+                    textTransform: 'uppercase',
+                    color: 'rgba(40, 23, 19, 0.58)',
+                    marginBottom: '0.35rem',
+                  }}
+                >
+                  Explore by Category
+                </p>
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                  }}
+                >
+                  Our Range
+                </h2>
+              </div>
+
+              <Link
+                to="/products"
+                style={{
+                  fontSize: '0.84rem',
+                  fontWeight: 500,
+                  color: 'var(--ink)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  borderBottom: '1px solid var(--line)',
+                  paddingBottom: '3px',
+                }}
+              >
+                <span>View All Categories</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+
+            <div
+              className="category-range-strip no-scrollbar"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${categories.length}, minmax(150px, 1fr))`,
+                gap: '1rem',
+              }}
+            >
+              {categories.map((cat) => (
+                <Link
+                  key={cat.name}
+                  to={`/products?category=${encodeURIComponent(cat.name)}`}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '0.65rem',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <div
+                    className="angled-cat-well"
+                    style={{
+                      width: '100%',
+                      aspectRatio: '5 / 4',
+                      background: '#FFFFFF',
+                      border: '1px solid var(--line)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '0.85rem',
+                      clipPath: 'polygon(6% 0, 100% 0, 94% 100%, 0 100%)',
+                      transition: 'transform 0.25s var(--ease-editorial)',
+                    }}
+                  >
+                    {cat.image ? (
+                      <img
+                        src={cat.image}
+                        alt={cat.name}
+                        loading="lazy"
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    ) : (
+                      <Package size={30} color="#A9A7A1" strokeWidth={1.4} />
+                    )}
+                  </div>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 500, color: 'var(--ink)' }}>
+                    {cat.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* New Arrivals */}
+      {newArrivals.length > 0 && (
+        <section
+          style={{
+            padding: 'clamp(2rem, 4vw, 3.25rem) clamp(1rem, 3vw, 2rem)',
+            maxWidth: '1320px',
+            width: '100%',
+            margin: '0 auto',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              marginBottom: '1.35rem',
+            }}
+          >
+            <div>
+              <p
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.2em',
+                  textTransform: 'uppercase',
+                  color: 'rgba(40, 23, 19, 0.58)',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Latest Catalogue Additions
+              </p>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+                  fontWeight: 600,
+                  color: 'var(--ink)',
+                }}
+              >
+                New Arrivals
+              </h2>
+            </div>
+
+            <Link
+              to="/products?view=new-arrivals"
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 500,
+                color: 'var(--oxblood)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <span>View All</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div
+            className="new-arrivals-grid no-scrollbar"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gap: '1.15rem',
+            }}
+          >
+            {newArrivals.slice(0, 8).map((product) => (
+              <div key={product.id} className="snap-card-item">
+                <ProductCard
+                  product={product}
+                  onAddToCart={(prod, size) => addItem(prod, size)}
+                  onClick={() => setSelectedProduct(product)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Featured Products */}
+      {featuredProducts.length > 0 && (
+        <section
+          style={{
+            padding: 'clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem) clamp(2.5rem, 5vw, 4rem)',
+            maxWidth: '1320px',
+            width: '100%',
+            margin: '0 auto',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              marginBottom: '1.35rem',
+            }}
+          >
+            <div>
+              <p
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.2em',
+                  textTransform: 'uppercase',
+                  color: 'rgba(40, 23, 19, 0.58)',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Wholesale & Retail Stock
+              </p>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+                  fontWeight: 600,
+                  color: 'var(--ink)',
+                }}
+              >
+                Featured Products
+              </h2>
+            </div>
+
+            <Link
+              to="/products"
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 500,
+                color: 'var(--oxblood)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <span>Browse Full Catalogue</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div
+            className="featured-products-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gap: '1.15rem',
+            }}
+          >
+            {featuredProducts.slice(0, 8).map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onAddToCart={(prod, size) => addItem(prod, size)}
+                onClick={() => setSelectedProduct(product)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Company Proof Numbers */}
+      <section
+        style={{
+          background: '#FFFFFF',
+          borderTop: '1px solid var(--line)',
+          borderBottom: '1px solid var(--line)',
+          padding: '2.5rem clamp(1rem, 3vw, 2rem)',
+        }}
+      >
+        <div
+          className="stats-grid"
+          style={{
+            maxWidth: '1320px',
+            margin: '0 auto',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '1.5rem',
+            textAlign: 'center',
+          }}
+        >
+          {stats.map((s) => (
+            <div key={s.label}>
+              <div
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(2rem, 3.8vw, 2.85rem)',
+                  fontWeight: 600,
+                  color: 'var(--oxblood)',
+                  lineHeight: 1,
+                }}
+              >
+                {s.value}
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'rgba(40, 23, 19, 0.72)', marginTop: '0.35rem', fontWeight: 500 }}>
+                {s.label}
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── Pain points ── */}
-      <section className="why-us-section" style={{ padding: '4rem 2rem', background: '#f8fafc' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <p style={{ fontSize: '0.75rem', fontWeight: 700, color: '#DC2626', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.75rem' }}>Why Choose Us</p>
-          <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2.25rem)', fontWeight: 800, color: '#0f172a', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
-            Solving your biggest procurement headaches
-          </h2>
-          <p style={{ color: '#64748b', fontSize: '1rem', marginBottom: '3rem', maxWidth: '520px', lineHeight: 1.7 }}>
-            Late deliveries, inconsistent quality, and opaque pricing — we've built our business around fixing exactly these problems.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1.5rem' }}>
-            {whyUs.map(f => {
-              const Icon = f.icon;
-              return (
-                <div key={f.title} style={{
-                  background: 'white', borderRadius: '12px', padding: '1.75rem',
-                  border: '1px solid #e2e8f0', transition: 'box-shadow 0.2s, border-color 0.2s'
-                }}
-                  onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.08)'; e.currentTarget.style.borderColor = '#fbd5b5'; }}
-                  onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
-                >
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem', color: '#DC2626' }}>
-                    <Icon size={20} />
-                  </div>
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.4rem' }}>{f.title}</h3>
-                  <p style={{ fontSize: '0.83rem', color: '#64748b', lineHeight: 1.65, margin: 0 }}>{f.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Prod      {/* ── Fun Artsy New Arrivals Banner ── */}
-      {newArrivals.length > 0 && (
-        <section style={{ padding: '4rem 1.5rem 2rem 1.5rem', background: '#FAFAFA', position: 'relative', overflow: 'hidden', textAlign: 'center' }}>
-          {/* Fun Artsy Background Shapes */}
-          <div style={{ position: 'absolute', top: '-10%', left: '10%', width: '250px', height: '250px', background: '#DC2626', borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%', opacity: 0.1, zIndex: 0, filter: 'blur(30px)' }} />
-          <div style={{ position: 'absolute', bottom: '-20%', right: '10%', width: '300px', height: '300px', background: '#F59E0B', borderRadius: '50% 50% 30% 70% / 50% 30% 70% 50%', opacity: 0.15, zIndex: 0, filter: 'blur(40px)' }} />
-          
-          <div style={{ maxWidth: '700px', margin: '0 auto', position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <h2 style={{ fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 900, color: '#111827', margin: 0, lineHeight: 0.95, letterSpacing: '-0.04em' }}>
-              Fresh <br/><span style={{ color: '#DC2626', WebkitTextStroke: '2px #DC2626', textFillColor: 'transparent', WebkitTextFillColor: 'transparent' }}>Arrivals.</span>
-            </h2>
-            <p style={{ marginTop: '1.25rem', fontSize: '1rem', color: '#4B5563', lineHeight: 1.5, maxWidth: '450px' }}>
-              Explore our most recently added pieces. We're constantly updating our catalogue with fresh, professional-grade additions.
-            </p>
-            <div style={{ marginTop: '1.5rem', display: 'inline-block', transform: 'rotate(-2deg)', background: '#F59E0B', color: 'white', padding: '0.5rem 1.25rem', borderRadius: '30px', fontWeight: 800, fontSize: '0.8rem', boxShadow: '3px 3px 0px #111827', border: '2px solid #111827' }}>
-              HOT RIGHT NOW 🔥
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── New Arrivals Carousel ── */}
-      {newArrivals.length > 0 && (
-        <section style={{ padding: '1rem 0 5rem 0', background: '#FAFAFA', overflow: 'hidden' }}>
-          <div style={{ position: 'relative', overflow: 'hidden' }}>
-            <div className="carousel-track" style={{
-              display: 'flex', gap: '2rem',
-              animation: 'carousel 30s linear infinite',
-              width: 'max-content',
-              padding: '1rem 2rem'
-            }}>
-              {[...newArrivals, ...newArrivals, ...newArrivals, ...newArrivals].map((product, i) => (
-                <div key={product.id + '-' + i} style={{ width: '250px', flexShrink: 0, position: 'relative' }}>
-                  {/* Subtle artsy shadow block for the grid items */}
-                  <div style={{ position: 'absolute', inset: 0, background: i % 2 === 0 ? '#111827' : '#DC2626', borderRadius: '12px', transform: 'translate(6px, 6px)', zIndex: 0 }} />
-                  
-                  <div style={{ position: 'relative', zIndex: 1, background: 'white', borderRadius: '12px', overflow: 'hidden', border: '2px solid #111827', height: '100%', transition: 'transform 0.2s', display: 'flex' }}
-                       onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)' }}
-                       onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)' }}
-                  >
-                    <div style={{ width: '100%' }}>
-                      <ProductCard product={product} onAddToCart={(prod, size) => addItem(prod, size)} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          
-          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3.5rem' }}>
-            <Link to="/products?view=new-arrivals" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: '#111827', color: 'white', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none', padding: '0.75rem 2rem', borderRadius: '30px', transition: 'background 0.2s' }}
-              onMouseEnter={e => e.currentTarget.style.background = '#374151'}
-              onMouseLeave={e => e.currentTarget.style.background = '#111827'}
-            >
-              View All New Additions <ArrowRight size={16} />
-            </Link>
-          </div>
-        </section>
-      )}
-      <style>{`
-        @keyframes carousel {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-        .carousel-track:hover { animation-play-state: paused; }
-
-        @media (max-width: 768px) {
-
-          /* Faster carousel on mobile */
-          .carousel-track { animation-duration: 15s !important; }
-
-          /* Mobile order: hero(0) → carousel(1) → stats(2) → why us(3) → cta(4) */
-          .carousel-section { order: 1; padding: 1.5rem 0 !important; }
-          .stats-section { order: 2; padding: 0.75rem 1rem !important; }
-          .why-us-section { order: 3; }
-          .cta-section { order: 4; }
-
-          /* Compact stats on mobile */
-          .stats-section > div {
-            grid-template-columns: repeat(4, 1fr) !important;
-            gap: 0 !important;
-          }
-          .stats-section > div > div { padding: 0.25rem !important; }
-          .stats-section > div > div > div:first-child { font-size: 1.1rem !important; }
-          .stats-section > div > div > div:last-child { font-size: 0.65rem !important; margin-top: 0.1rem !important; }
-        }
-      `}</style>
-
-      {/* ── CTA ── */}
-      <section className="cta-section" style={{ padding: '4rem 2rem', background: '#111111', color: 'white' }}>
-        <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center' }}>
-          <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2.25rem)', fontWeight: 800, marginBottom: '1rem', letterSpacing: '-0.02em', color: 'white' }}>
+      {/* Bottom CTA */}
+      <section
+        style={{
+          padding: 'clamp(3rem, 6vw, 4.5rem) clamp(1rem, 3vw, 2rem)',
+          background: 'var(--ink)',
+          color: '#FFFFFF',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ maxWidth: '640px', margin: '0 auto' }}>
+          <h2
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: 'clamp(2rem, 3.8vw, 2.85rem)',
+              fontWeight: 600,
+              color: '#FFFFFF',
+              marginBottom: '0.85rem',
+            }}
+          >
             Ready to place an order?
           </h2>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '1rem', lineHeight: 1.7, marginBottom: '2rem' }}>
+          <p style={{ color: 'rgba(255,255,255,0.74)', fontSize: '0.95rem', marginBottom: '1.75rem' }}>
             Browse our full catalogue, add to cart, and place your order directly. Our team will confirm and arrange delivery.
           </p>
-          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/products" style={{
-              background: '#DC2626', color: 'white', padding: '0.875rem 2rem',
-              borderRadius: '8px', fontWeight: 700, fontSize: '0.95rem',
-              textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem'
-            }}>
-              Shop Now <ArrowRight size={18} />
+          <div style={{ display: 'flex', gap: '0.85rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link
+              to="/products"
+              style={{
+                background: 'var(--oxblood)',
+                color: '#FFFFFF',
+                padding: '0.85rem 1.75rem',
+                borderRadius: '4px',
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                minHeight: '44px',
+              }}
+            >
+              <span>Shop Now</span>
+              <ArrowRight size={16} />
             </Link>
-            <Link to="/contact" style={{
-              background: 'transparent', color: 'white', padding: '0.875rem 2rem',
-              borderRadius: '8px', fontWeight: 600, fontSize: '0.95rem',
-              textDecoration: 'none', border: '1px solid rgba(255,255,255,0.2)',
-              display: 'inline-flex', alignItems: 'center', gap: '0.5rem'
-            }}>
-              <Mail size={16} /> Contact Us
+            <Link
+              to="/contact"
+              style={{
+                background: 'transparent',
+                color: '#FFFFFF',
+                padding: '0.85rem 1.75rem',
+                borderRadius: '4px',
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                border: '1px solid rgba(255,255,255,0.28)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                minHeight: '44px',
+              }}
+            >
+              <Mail size={16} />
+              <span>Contact Us</span>
             </Link>
           </div>
           {(companyPhone || companyEmail || companyCity) && (
-            <div style={{ marginTop: '2.5rem', display: 'flex', gap: '2rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              {companyPhone && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)' }}><Phone size={14} />{companyPhone}</div>}
-              {companyEmail && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)' }}><Mail size={14} />{companyEmail}</div>}
-              {companyCity && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)' }}><MapPin size={14} />{companyCity}</div>}
+            <div style={{ marginTop: '2rem', display: 'flex', gap: '1.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {companyPhone && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.68)' }}>
+                  <Phone size={14} />
+                  {companyPhone}
+                </div>
+              )}
+              {companyEmail && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.68)' }}>
+                  <Mail size={14} />
+                  {companyEmail}
+                </div>
+              )}
+              {companyCity && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.68)' }}>
+                  <MapPin size={14} />
+                  {companyCity}
+                </div>
+              )}
             </div>
           )}
         </div>
       </section>
 
-      {/* ── Repeat Order Toast ── */}
-      {showRepeatToast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '2rem',
-          right: '2rem',
-          background: 'white',
-          padding: '1.25rem',
-          borderRadius: '12px',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.05)',
-          zIndex: 50,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.75rem',
-          maxWidth: '300px',
-          animation: 'slideUp 0.3s ease-out'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>
-              Want to repeat your last order?
-            </h4>
-            <button
-              onClick={() => setShowRepeatToast(false)}
-              style={{
-                background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.2rem',
-                color: '#94a3b8', lineHeight: 1
-              }}
-            >
-              ✕
-            </button>
-          </div>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
-            You can easily reorder your previous items with just a click.
-          </p>
-          <button
-            onClick={() => {
-              setShowRepeatToast(false);
-              navigate('/orders');
-            }}
-            style={{
-              background: '#DC2626',
-              color: 'white',
-              border: 'none',
-              padding: '0.6rem 1rem',
-              borderRadius: '6px',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.4rem',
-              transition: 'background 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = '#b91c1c'}
-            onMouseLeave={e => e.currentTarget.style.background = '#DC2626'}
-          >
-            <Clock size={14} /> Repeat Order
-          </button>
-        </div>
-      )}
+      <ProductModal
+        isOpen={!!selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        product={selectedProduct}
+      />
+
       <style>{`
-        @keyframes slideUp {
-          from { transform: translateY(100px); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
+        @media (max-width: 1024px) {
+          .featured-products-grid,
+          .new-arrivals-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          }
+        }
+        @media (max-width: 768px) {
+          .ai-bar-subtext {
+            display: none !important;
+          }
+          .trust-strip-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 0.5rem !important;
+          }
+          .trust-pillar-item {
+            border-right: none !important;
+            justify-content: flex-start !important;
+          }
+          .mobile-order-again {
+            display: block !important;
+          }
+          .category-range-strip {
+            display: flex !important;
+            overflow-x: auto !important;
+            scroll-snap-type: x mandatory;
+            gap: 0.75rem !important;
+            padding-bottom: 0.25rem;
+          }
+          .category-range-strip > a {
+            flex: 0 0 128px;
+            scroll-snap-align: start;
+          }
+          .angled-cat-well {
+            clip-path: none !important;
+            border-radius: 8px !important;
+          }
+          .new-arrivals-grid {
+            display: flex !important;
+            overflow-x: auto !important;
+            scroll-snap-type: x mandatory;
+            gap: 0.85rem !important;
+            padding-bottom: 0.5rem;
+          }
+          .snap-card-item {
+            flex: 0 0 68vw;
+            max-width: 260px;
+            scroll-snap-align: start;
+          }
+          .stats-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          }
         }
       `}</style>
     </div>

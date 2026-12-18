@@ -15,6 +15,7 @@ export default function Cart() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [inputValues, setInputValues] = useState({}); // For typable quantity
+  const [showToast, setShowToast] = useState(false);
 
   const orange = '#dc2626'; // Red accent
   const navy = '#000000'; // Black
@@ -27,7 +28,7 @@ export default function Cart() {
     }
   };
 
-  const handleSubmitOrder = async () => {
+  const handleSubmitOrder = async (isQuote = false) => {
     if (cart.length === 0) {
       setError('Your cart is empty');
       return;
@@ -43,10 +44,7 @@ export default function Cart() {
       return;
     }
 
-    if (!referenceCode.trim()) {
-      setError('Reference code is required');
-      return;
-    }
+    // Reference code is now optional
 
     setLoading(true);
     setError('');
@@ -65,7 +63,6 @@ export default function Cart() {
         customer_phone: profile.phone || '',
         customer_email: profile.email || user.email || '',
         customer_address: profile.delivery_address || '',
-        employee_reference_id: referenceCode,
         order_number: orderNumber,
         items: cart.map(item => ({
           product_id: item.id,
@@ -75,9 +72,9 @@ export default function Cart() {
           category: item.category || '',
           unit: item.selectedUnit || item.unit || 'pieces'
         })),
-        total_amount: total,
-        status: 'pending',
-        notes: null
+        total: total,
+        status: isQuote ? 'on_hold' : 'pending',
+        notes: referenceCode ? [{ type: 'employee_reference', code: referenceCode }] : []
       };
 
       const { data, error: insertError } = await supabase
@@ -93,44 +90,94 @@ export default function Cart() {
 
       // Fetch company name dynamically for WhatsApp parameters
       let companyName = 'Poonam Steel';
+      let companyPhone = '';
       try {
         const { data: compData } = await supabase
           .from('companies')
-          .select('name')
+          .select('name, contact_phone, phone')
           .eq('id', companyId)
           .single();
         if (compData?.name) {
           companyName = compData.name;
         }
+        if (compData) {
+          companyPhone = compData.phone || compData.contact_phone || '';
+        }
       } catch (e) {
-        console.error('Error fetching company name for WhatsApp:', e);
+        console.error('Error fetching company details for WhatsApp:', e);
       }
 
-      // Send WhatsApp notification for Website Order
-      try {
-        const orderIdShort = data.order_number || (data.id ? `#${data.id.slice(0, 8)}` : 'N/A');
-        await supabase.functions.invoke('send-whatsapp', {
-          body: {
-            company_id: companyId,
-            to: orderData.customer_phone || profile.phone || '',
-            template_name: 'order_received',
-            components: [
-              orderData.customer_name || 'Customer',
-              orderIdShort,
-              companyName,
-              'for order details check : poonamsteel.in/orders'
-            ]
-          }
-        });
-        console.log('[WhatsApp Success] Web checkout notification triggered successfully');
-      } catch (wsErr) {
-        console.error('[WhatsApp Error] Failed to trigger checkout notification:', wsErr);
+      if (isQuote) {
+        // Open WhatsApp link with pre-written cart message
+        try {
+          const phone = companyPhone ? companyPhone.replace(/\D/g, '') : '';
+          const formattedPhone = phone.length === 10 ? `91${phone}` : phone;
+          
+          const itemsList = cart.map(item => `- *${item.name}*${item.selectedSize ? ` (Size: ${item.selectedSize})` : ''} x ${item.quantity} ${item.selectedUnit || item.unit || 'pieces'}`).join('\n');
+          
+          const message = `Hi, I would like to request a quote for the following products:
+${itemsList}
+
+Could you please provide the pricing and availability?`;
+
+          const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
+          window.open(waUrl, '_blank');
+          console.log('[WhatsApp Success] Redirected to WhatsApp with cart quote request successfully');
+
+          // Trigger Push Notification for Quote
+          await supabase.functions.invoke('send-push', {
+            body: {
+              category: 'sales',
+              title: '📝 New Quote Requested',
+              body: `A new quote has been requested by ${orderData.customer_name || 'Customer'}.`,
+              url: '/orders',
+              companyId: companyId
+            }
+          });
+        } catch (wsErr) {
+          console.error('[WhatsApp/Push Error] Failed to process quote notifications:', wsErr);
+        }
+      } else {
+        // Send WhatsApp notification for Website Order
+        try {
+          const orderIdShort = data.order_number || (data.id ? `#${data.id.slice(0, 8)}` : 'N/A');
+          await supabase.functions.invoke('send-whatsapp', {
+            body: {
+              company_id: companyId,
+              to: orderData.customer_phone || profile.phone || '',
+              template_name: 'order_received',
+              components: [
+                orderData.customer_name || 'Customer',
+                orderIdShort,
+                companyName,
+                'for order details check : poonamsteel.in/orders'
+              ]
+            }
+          });
+          console.log('[WhatsApp Success] Web checkout notification triggered successfully');
+
+          // Trigger Push Notification for Order
+          await supabase.functions.invoke('send-push', {
+            body: {
+              category: 'orders',
+              title: '🛒 New Order Received',
+              body: `A new order has been placed by ${orderData.customer_name || 'Customer'}.`,
+              url: '/orders',
+              companyId: companyId
+            }
+          });
+        } catch (wsErr) {
+          console.error('[WhatsApp/Push Error] Failed to trigger checkout notification:', wsErr);
+        }
       }
 
       clearCart();
       setReferenceCode('');
-      alert('Order submitted successfully! Our team will contact you shortly.');
-      navigate('/orders');
+      setShowToast(true);
+      setTimeout(() => {
+        setShowToast(false);
+        navigate('/orders');
+      }, 2000);
     } catch (err) {
       console.error('Order submission failed:', err);
       setError(err.message || 'Failed to submit order. Please try again.');
@@ -568,7 +615,7 @@ export default function Cart() {
                     fontWeight: 600,
                     color: navy
                   }}>
-                    Reference Code *
+                    Reference Code (Optional)
                   </label>
                   <input
                     type="text"
@@ -606,7 +653,7 @@ export default function Cart() {
                 </div>
 
                 <button
-                  onClick={handleSubmitOrder}
+                  onClick={() => handleSubmitOrder(false)}
                   disabled={loading || !user}
                   style={{
                     width: '100%',
@@ -619,7 +666,8 @@ export default function Cart() {
                     fontWeight: 600,
                     cursor: loading || !user ? 'not-allowed' : 'pointer',
                     transition: 'all 0.2s',
-                    letterSpacing: '0.01em'
+                    letterSpacing: '0.01em',
+                    marginBottom: '0.5rem'
                   }}
                   onMouseEnter={(e) => {
                     if (!loading && user) {
@@ -634,6 +682,51 @@ export default function Cart() {
                 >
                   {loading ? 'Submitting...' : user ? 'Place Order' : 'Login to Checkout'}
                 </button>
+
+                {user && (
+                  <button
+                    onClick={() => handleSubmitOrder(true)}
+                    disabled={loading}
+                    style={{
+                      width: '100%',
+                      background: 'white',
+                      color: '#000',
+                      border: '1.5px solid #000',
+                      borderRadius: '4px',
+                      padding: '0.875rem',
+                      fontSize: '0.9375rem',
+                      fontWeight: 600,
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                      letterSpacing: '0.01em',
+                      marginBottom: '0.75rem'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!loading) {
+                        e.currentTarget.style.background = '#f3f4f6';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!loading) {
+                        e.currentTarget.style.background = 'white';
+                      }
+                    }}
+                  >
+                    Request Quote
+                  </button>
+                )}
+
+                {user && (
+                  <p style={{
+                    margin: '0.5rem 0 0',
+                    fontSize: '0.75rem',
+                    color: '#6b7280',
+                    lineHeight: 1.4,
+                    textAlign: 'center'
+                  }}>
+                    Once you have requested a quote, your order will go on hold. Once you're happy with the quote, you can place the order directly from the website again.
+                  </p>
+                )}
 
                 {!user && (
                   <p style={{
@@ -651,6 +744,39 @@ export default function Cart() {
           </div>
         )}
       </div>
+
+      {/* Success Toast */}
+      {showToast && (
+        <div style={{
+          position: 'fixed',
+          bottom: '2rem',
+          right: '2rem',
+          background: '#10b981',
+          color: 'white',
+          padding: '1.25rem 1.5rem',
+          borderRadius: '12px',
+          boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+          zIndex: 9999,
+          fontWeight: 600,
+          fontSize: '0.95rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          animation: 'slideUp 0.3s ease-out'
+        }}>
+          <div style={{
+            background: 'rgba(255,255,255,0.2)',
+            borderRadius: '50%',
+            width: '24px',
+            height: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '1rem'
+          }}>✓</div>
+          Order submitted successfully! Our team will contact you shortly.
+        </div>
+      )}
     </div>
   );
 }

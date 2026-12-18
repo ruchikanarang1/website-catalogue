@@ -28,10 +28,10 @@ export default function Footer() {
 
   return (
     <footer style={{
-      background: '#000',
+      background: '#281713',
       color: 'white',
       marginTop: 'auto',
-      borderTop: '1px solid #1f1f1f'
+      borderTop: '1px solid rgba(255,255,255,0.12)'
     }}>
       {/* Main Footer Content */}
       <div style={{
@@ -159,7 +159,7 @@ export default function Footer() {
                   gap: '0.75rem',
                   alignItems: 'flex-start'
                 }}>
-                  <MapPin size={18} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <MapPin size={18} color="#C9BEB0" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span style={{
                     fontSize: '0.9rem',
                     color: '#d1d5db',
@@ -175,7 +175,7 @@ export default function Footer() {
                   gap: '0.75rem',
                   alignItems: 'center'
                 }}>
-                  <Phone size={18} color="#dc2626" style={{ flexShrink: 0 }} />
+                  <Phone size={18} color="#C9BEB0" style={{ flexShrink: 0 }} />
                   <a
                     href={`tel:${company.phone || company.contact_phone}`}
                     style={{
@@ -194,7 +194,7 @@ export default function Footer() {
                   gap: '0.75rem',
                   alignItems: 'center'
                 }}>
-                  <Mail size={18} color="#dc2626" style={{ flexShrink: 0 }} />
+                  <Mail size={18} color="#C9BEB0" style={{ flexShrink: 0 }} />
                   <a
                     href={`mailto:${company.email || company.contact_email}`}
                     style={{

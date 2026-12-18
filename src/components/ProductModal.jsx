@@ -18,7 +18,7 @@ export default function ProductModal({ isOpen, onClose, product }) {
     if (product && (!product.price || Number(product.price) === 0)) {
       detectAndLoadCompany().then(({ company }) => {
         if (company) {
-           setCompanyPhone(company.contact_phone || company.phone || '');
+          setCompanyPhone(company.phone || company.contact_phone || '');
         }
       });
     }
@@ -27,7 +27,7 @@ export default function ProductModal({ isOpen, onClose, product }) {
   const handleRequestQuote = () => {
     const phone = companyPhone ? companyPhone.replace(/\D/g, '') : '';
     const formattedPhone = phone.length === 10 ? `91${phone}` : phone;
-    
+
     const itemsRequested = rows.filter(r => r.quantity > 0).map(r => `- ${r.quantity} ${r.unit} of Size: ${r.size || 'Std'}`).join('\n');
     const itemsStr = itemsRequested ? `\nRequested Quantities:\n${itemsRequested}\n` : '';
 
@@ -45,36 +45,43 @@ Could you please provide the pricing and availability?`;
   // Initialize rows based on product sizes and variants
   useEffect(() => {
     if (isOpen && product) {
-      let sizeOptions = [];
-      let variantsMap = {};
-      let specsFound = false;
-
+      let newRows = [];
       if (product.size_variants && Array.isArray(product.size_variants) && product.size_variants.length > 0) {
-        sizeOptions = product.size_variants.map(v => v.size);
-        product.size_variants.forEach(v => {
-           variantsMap[v.size] = { weight: v.weight, dimensions: v.dimensions };
-           if (v.weight || v.dimensions) specsFound = true;
-        });
-      } else if (Array.isArray(product.size)) {
-        sizeOptions = product.size;
-      } else if (product.sizes && Array.isArray(product.sizes)) {
-        sizeOptions = product.sizes;
-      } else if (typeof product.size === 'string' && product.size) {
-        sizeOptions = product.size.split(',').map(s => s.trim());
+        newRows = product.size_variants.map(v => ({
+          product_code: v.product_code || '',
+          size: v.size || '',
+          capacity: v.capacity || '',
+          quantity: 0,
+          unit: 'pieces',
+          weight: v.weight || '',
+          dimensions: v.dimensions || '',
+          originalVariantId: v.id
+        }));
+      } else {
+        let sizeOptions = [];
+        if (Array.isArray(product.size)) {
+          sizeOptions = product.size;
+        } else if (product.sizes && Array.isArray(product.sizes)) {
+          sizeOptions = product.sizes;
+        } else if (typeof product.size === 'string' && product.size) {
+          sizeOptions = product.size.split(',').map(s => s.trim());
+        }
+
+        newRows = sizeOptions.map(size => ({
+          product_code: '',
+          size,
+          capacity: '',
+          quantity: 0,
+          unit: 'pieces',
+          weight: '',
+          dimensions: ''
+        }));
       }
 
-      setHasSpecs(specsFound);
-
-      if (sizeOptions.length === 0) {
-        setRows([{ size: '', quantity: 0, unit: 'pieces', weight: '', dimensions: '' }]);
+      if (newRows.length === 0) {
+        setRows([{ product_code: '', size: '', capacity: '', quantity: 0, unit: 'pieces', weight: '', dimensions: '' }]);
       } else {
-        setRows(sizeOptions.map(size => ({ 
-          size, 
-          quantity: 0, 
-          unit: 'pieces',
-          weight: variantsMap[size]?.weight || '',
-          dimensions: variantsMap[size]?.dimensions || ''
-        })));
+        setRows(newRows);
       }
     }
   }, [isOpen, product]);
@@ -104,12 +111,23 @@ Could you please provide the pricing and availability?`;
   const handleAddToCart = () => {
     const itemsToAdd = rows
       .filter(row => row.quantity > 0)
-      .map(row => ({
-        product,
-        size: row.size,
-        quantity: row.quantity,
-        unit: row.unit
-      }));
+      .map(row => {
+        let finalSize = row.size;
+        if (row.dimensions || row.weight) {
+          const specParts = [];
+          if (row.dimensions) specParts.push(row.dimensions);
+          if (row.weight) specParts.push(`Wt: ${row.weight}`);
+          if (specParts.length > 0) {
+            finalSize = `${row.size} (${specParts.join(', ')})`;
+          }
+        }
+        return {
+          product,
+          size: finalSize,
+          quantity: row.quantity,
+          unit: row.unit
+        };
+      });
 
     if (itemsToAdd.length > 0) {
       addBulkItems(itemsToAdd);
@@ -159,22 +177,23 @@ Could you please provide the pricing and availability?`;
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '1rem 1.25rem',
-          borderBottom: '1px solid #e5e7eb',
-          background: '#f9fafb'
+          borderBottom: '1px solid #E2DAD0',
+          background: '#F7F3EE'
         }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111827', textTransform: 'uppercase' }}>
+          <h2 style={{ margin: 0, fontSize: '1.05rem', fontFamily: 'var(--font-display)', fontWeight: 600, color: '#1E1815' }}>
             Product Details
           </h2>
           <button
             onClick={onClose}
+            aria-label="Close product details"
             style={{
-              background: '#e2e8f0',
-              border: 'none',
+              background: '#FFFFFF',
+              border: '1px solid #E2DAD0',
               borderRadius: '50%',
-              width: '28px',
-              height: '28px',
+              width: '32px',
+              height: '32px',
               cursor: 'pointer',
-              color: '#475569',
+              color: '#1E1815',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -187,162 +206,184 @@ Could you please provide the pricing and availability?`;
 
         {/* Product Info Summary */}
         <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderBottom: '1px solid #e5e7eb' }}>
-           <div style={{ display: 'flex', gap: '1rem' }}>
-             <div 
-               onClick={() => {
-                 if (allImages.length > 0) {
-                   setCurrentImageIndex(0);
-                   setIsCarouselOpen(true);
-                 }
-               }}
-               style={{
-                 width: '110px', height: '110px', borderRadius: '6px', overflow: 'hidden', background: '#f8fafc', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', cursor: allImages.length > 0 ? 'pointer' : 'default'
-               }}
-             >
-               {allImages.length > 0 ? (
-                 <img src={allImages[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '0.25rem' }} />
-               ) : (
-                 <Package size={40} color="#94a3b8" />
-               )}
-             </div>
-             <div style={{ flex: 1 }}>
-               <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.125rem', fontWeight: 800, color: '#0f172a', lineHeight: '1.2' }}>{product.name}</h3>
-               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-                 <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '2px 8px', borderRadius: '4px' }}>
-                   {product.category}
-                 </span>
-                 {product.brand && (
-                   <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#b45309', background: '#fef3c7', padding: '2px 8px', borderRadius: '4px' }}>
-                     {product.brand}
-                   </span>
-                 )}
-               </div>
-               <p style={{ margin: 0, fontSize: '1.125rem', fontWeight: 800, color: '#dc2626' }}>
-                 {product.price ? `₹${product.price}` : 'Request Quote'} {product.price && product.unit ? `/ ${product.unit}` : ''}
-               </p>
-             </div>
-           </div>
+          <div style={{ display: 'flex', gap: '1rem' }}>
+            <div
+              onClick={() => {
+                if (allImages.length > 0) {
+                  setCurrentImageIndex(0);
+                  setIsCarouselOpen(true);
+                }
+              }}
+              style={{
+                width: '110px', height: '110px', borderRadius: '6px', overflow: 'hidden', background: '#f8fafc', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', cursor: allImages.length > 0 ? 'pointer' : 'default'
+              }}
+            >
+              {allImages.length > 0 ? (
+                <img src={allImages[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '0.25rem' }} />
+              ) : (
+                <Package size={40} color="#94a3b8" />
+              )}
+            </div>
+            <div style={{ flex: 1 }}>
+              <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.125rem', fontWeight: 800, color: '#0f172a', lineHeight: '1.2' }}>{product.name}</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '2px 8px', borderRadius: '4px' }}>
+                  {product.category}
+                </span>
+                {product.brand && (
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#b45309', background: '#fef3c7', padding: '2px 8px', borderRadius: '4px' }}>
+                    {product.brand}
+                  </span>
+                )}
+              </div>
+              <p style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: '#543222' }}>
+                {product.price ? `₹${product.price}` : 'Request Quote'} {product.price && product.unit ? `/ ${product.unit}` : ''}
+              </p>
+            </div>
+          </div>
 
-           {/* Description */}
-           {product.description && (
-             <div style={{ 
-               fontSize: '0.85rem', color: '#475569', lineHeight: '1.5', 
-               background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px',
-               borderLeft: '3px solid #cbd5e1'
-             }}>
-               <div 
-                 className="description-scroll-container"
-                 style={{ 
-                   maxHeight: descExpanded ? '250px' : '100px', 
-                   overflowY: 'auto', 
-                   transition: 'max-height 0.3s ease-in-out',
-                   paddingRight: '6px'
-                 }}
-               >
-                 <div 
-                   dangerouslySetInnerHTML={{ __html: product.description }} 
-                   className="description-html-content"
-                   style={{ fontSize: '0.82rem', color: '#334155' }}
-                 />
-               </div>
-               {product.description.length > 200 && (
-                 <button 
-                   onClick={() => setDescExpanded(!descExpanded)}
-                   style={{
-                     background: 'none',
-                     border: 'none',
-                     color: '#2563eb',
-                     fontWeight: 800,
-                     fontSize: '0.72rem',
-                     cursor: 'pointer',
-                     padding: '4px 0 0 0',
-                     marginTop: '4px',
-                     display: 'flex',
-                     alignItems: 'center',
-                     gap: '4px',
-                     textTransform: 'uppercase'
-                   }}
-                 >
-                   {descExpanded ? 'Collapse Description' : 'Read Full Description'}
-                 </button>
-               )}
-             </div>
-           )}
+          {/* Description */}
+          {product.description && (
+            <div style={{
+              fontSize: '0.85rem', color: '#475569', lineHeight: '1.5',
+              background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px',
+              borderLeft: '3px solid #cbd5e1'
+            }}>
+              <div
+                className="description-scroll-container"
+                style={{
+                  maxHeight: descExpanded ? '250px' : '100px',
+                  overflowY: 'auto',
+                  transition: 'max-height 0.3s ease-in-out',
+                  paddingRight: '6px'
+                }}
+              >
+                <div
+                  dangerouslySetInnerHTML={{ __html: product.description }}
+                  className="description-html-content"
+                  style={{ fontSize: '0.82rem', color: '#334155' }}
+                />
+              </div>
+              {product.description.length > 200 && (
+                <button
+                  onClick={() => setDescExpanded(!descExpanded)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#2563eb',
+                    fontWeight: 800,
+                    fontSize: '0.72rem',
+                    cursor: 'pointer',
+                    padding: '4px 0 0 0',
+                    marginTop: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  {descExpanded ? 'Collapse Description' : 'Read Full Description'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Table Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem' }}>
           <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.85rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Available Sizes & Specs</h4>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr>
-                <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Size</th>
-                {hasSpecs && <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Specs</th>}
-                <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', textAlign: 'center' }}>Qty</th>
-                <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Unit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, idx) => (
-                <tr key={idx}>
-                  <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.875rem', fontWeight: 700, color: '#0f172a' }}>
-                    {row.size || 'Std'}
-                  </td>
-                  {hasSpecs && (
-                    <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.75rem', color: '#64748b' }}>
-                      {row.weight && <div style={{ marginBottom: '2px' }}><span style={{ fontWeight: 600 }}>Wt:</span> {row.weight}</div>}
-                      {row.dimensions && <div><span style={{ fontWeight: 600 }}>Dim:</span> {row.dimensions}</div>}
-                    </td>
-                  )}
-                  <td style={{ padding: '0.75rem 0.5rem', borderBottom: '1px solid #f1f5f9', textAlign: 'center' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      value={row.quantity === 0 ? '' : row.quantity}
-                      placeholder="0"
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value);
-                        updateRowQuantity(idx, isNaN(val) ? 0 : val);
-                      }}
-                      style={{
-                        width: '60px',
-                        padding: '0.4rem',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        outline: 'none',
-                        fontFamily: 'inherit',
-                        fontSize: '0.875rem',
-                        textAlign: 'center',
-                        fontWeight: 600
-                      }}
-                    />
-                  </td>
-                  <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                    <select
-                      value={row.unit}
-                      onChange={(e) => updateRowUnit(idx, e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.4rem',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        outline: 'none',
-                        background: 'white',
-                        fontFamily: 'inherit',
-                        fontSize: '0.8rem',
-                        fontWeight: 500
-                      }}
-                    >
-                      <option value="pieces">Pcs</option>
-                      <option value="bundles">Bdl</option>
-                      <option value="kgs">Kgs</option>
-                      <option value="MT">MT</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {(() => {
+            const hasCode = rows.some(r => r.product_code);
+            const hasSize = rows.some(r => r.size);
+            const hasCapacity = rows.some(r => r.capacity);
+            const hasSpecs = rows.some(r => r.weight || r.dimensions);
+            return (
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead>
+                  <tr>
+                    {hasCode && <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Code</th>}
+                    {hasSize && <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Size</th>}
+                    {hasCapacity && <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Capacity</th>}
+                    {hasSpecs && <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Specs</th>}
+                    <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', textAlign: 'center' }}>Qty</th>
+                    <th style={{ paddingBottom: '0.5rem', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Unit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, idx) => (
+                    <tr key={idx}>
+                      {hasCode && (
+                        <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.85rem', fontWeight: 800, color: '#0369a1' }}>
+                          {row.product_code || '—'}
+                        </td>
+                      )}
+                      {hasSize && (
+                        <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.875rem', fontWeight: 700, color: '#0f172a' }}>
+                          {row.size || 'Std'}
+                        </td>
+                      )}
+                      {hasCapacity && (
+                        <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.85rem', fontWeight: 800, color: '#059669' }}>
+                          {row.capacity || '—'}
+                        </td>
+                      )}
+                      {hasSpecs && (
+                        <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.75rem', color: '#64748b' }}>
+                          {row.weight && <div style={{ marginBottom: '2px' }}><span style={{ fontWeight: 600 }}>Wt:</span> {row.weight}</div>}
+                          {row.dimensions && <div><span style={{ fontWeight: 600 }}>Dim:</span> {row.dimensions}</div>}
+                        </td>
+                      )}
+                      <td style={{ padding: '0.75rem 0.5rem', borderBottom: '1px solid #f1f5f9', textAlign: 'center' }}>
+                        <input
+                          type="number"
+                          min="0"
+                          value={row.quantity === 0 ? '' : row.quantity}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            updateRowQuantity(idx, isNaN(val) ? 0 : val);
+                          }}
+                          style={{
+                            width: '60px',
+                            padding: '0.4rem',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '6px',
+                            outline: 'none',
+                            fontFamily: 'inherit',
+                            fontSize: '0.875rem',
+                            textAlign: 'center',
+                            fontWeight: 600
+                          }}
+                        />
+                      </td>
+                      <td style={{ padding: '0.75rem 0', borderBottom: '1px solid #f1f5f9' }}>
+                        <select
+                          value={row.unit}
+                          onChange={(e) => updateRowUnit(idx, e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '0.4rem',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '6px',
+                            outline: 'none',
+                            background: 'white',
+                            fontFamily: 'inherit',
+                            fontSize: '0.8rem',
+                            fontWeight: 500
+                          }}
+                        >
+                          <option value="pieces">Pcs</option>
+                          <option value="bundles">Bdl</option>
+                          <option value="kgs">Kgs</option>
+                          <option value="MT">MT</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            );
+          })()}
         </div>
 
         {/* Footer */}
@@ -362,22 +403,21 @@ Could you please provide the pricing and availability?`;
             <button
               onClick={handleRequestQuote}
               style={{
-                background: '#000000',
-                color: 'white',
-                border: 'none',
-                padding: '0.75rem 1.25rem',
-                borderRadius: '8px',
-                fontSize: '0.9375rem',
-                fontWeight: 700,
+                background: '#FFFFFF',
+                color: '#1E1815',
+                border: '1px solid #C9BEB0',
+                padding: '0.75rem 1.15rem',
+                borderRadius: '4px',
+                fontSize: '0.9rem',
+                fontWeight: 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
-                transition: 'background 0.2s',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)'
+                transition: 'background 0.2s'
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = '#333333')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = '#000000')}
+              onMouseEnter={(e) => (e.currentTarget.style.background = '#F7F3EE')}
+              onMouseLeave={(e) => (e.currentTarget.style.background = '#FFFFFF')}
             >
               Request Quote
             </button>
@@ -385,19 +425,18 @@ Could you please provide the pricing and availability?`;
               onClick={handleAddToCart}
               disabled={totalQuantity === 0}
               style={{
-                background: totalQuantity === 0 ? '#cbd5e1' : '#dc2626',
+                background: totalQuantity === 0 ? '#D6CEC4' : '#543222',
                 color: 'white',
                 border: 'none',
                 padding: '0.75rem 1.25rem',
-                borderRadius: '8px',
-                fontSize: '0.9375rem',
-                fontWeight: 700,
+                borderRadius: '4px',
+                fontSize: '0.9rem',
+                fontWeight: 600,
                 cursor: totalQuantity === 0 ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
-                transition: 'background 0.2s',
-                boxShadow: totalQuantity > 0 ? '0 4px 12px rgba(220, 38, 38, 0.3)' : 'none'
+                transition: 'background 0.2s'
               }}
             >
               <ShoppingCart size={18} />
@@ -409,7 +448,7 @@ Could you please provide the pricing and availability?`;
 
       {/* Image Carousel Overlay */}
       {isCarouselOpen && (
-        <div 
+        <div
           onClick={() => setIsCarouselOpen(false)}
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -419,29 +458,29 @@ Could you please provide the pricing and availability?`;
             animation: 'fadeIn 0.2s ease-out'
           }}
         >
-          <button 
+          <button
             onClick={() => setIsCarouselOpen(false)}
             style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', cursor: 'pointer' }}
           >
             <X size={24} />
           </button>
-          
-          <img 
-            src={allImages[currentImageIndex]} 
-            alt={`${product.name} - ${currentImageIndex + 1}`} 
+
+          <img
+            src={allImages[currentImageIndex]}
+            alt={`${product.name} - ${currentImageIndex + 1}`}
             style={{ maxWidth: '95vw', maxHeight: '80vh', objectFit: 'contain' }}
-            onClick={(e) => e.stopPropagation()} 
+            onClick={(e) => e.stopPropagation()}
           />
 
           {allImages.length > 1 && (
             <>
-              <button 
+              <button
                 onClick={(e) => { e.stopPropagation(); setCurrentImageIndex(prev => prev === 0 ? allImages.length - 1 : prev - 1); }}
                 style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', cursor: 'pointer' }}
               >
                 <ChevronLeft size={24} />
               </button>
-              <button 
+              <button
                 onClick={(e) => { e.stopPropagation(); setCurrentImageIndex(prev => prev === allImages.length - 1 ? 0 : prev + 1); }}
                 style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', cursor: 'pointer' }}
               >

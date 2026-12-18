@@ -1,9 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingCart, Menu, X, User, LogOut } from 'lucide-react';
+import {
+  ShoppingBag,
+  Menu,
+  X,
+  User,
+  LogOut,
+  Search,
+  Home as HomeIcon,
+  LayoutGrid,
+  Sparkles,
+  FileText,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { detectAndLoadCompany } from '../lib/domainDetection';
+
+function BrandMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2L14.3 9.7L22 12L14.3 14.3L12 22L9.7 14.3L2 12L9.7 9.7L12 2Z"
+        stroke="#612C25"
+        strokeWidth="1.5"
+        fill="rgba(97, 44, 37, 0.08)"
+      />
+    </svg>
+  );
+}
 
 export default function Navbar() {
   const { user, profile, logout } = useAuth();
@@ -14,8 +38,8 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    detectAndLoadCompany().then(({ company }) => {
-      if (company) setCompany(company);
+    detectAndLoadCompany().then(({ company: loaded }) => {
+      if (loaded) setCompany(loaded);
     });
   }, []);
 
@@ -32,7 +56,7 @@ export default function Navbar() {
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/products', label: 'Products' },
-    { to: '/products?view=new-arrivals', label: '✨ New Arrivals' },
+    { to: '/products?view=new-arrivals', label: 'New Arrivals' },
     { to: '/about', label: 'About' },
     { to: '/contact', label: 'Contact' },
   ];
@@ -44,254 +68,305 @@ export default function Navbar() {
     return location.pathname === path && location.search === '';
   };
 
+  const companyName = company?.name || 'Poonam Stainless Steel';
+
   return (
     <>
-      <header style={{
-        background: 'white',
-        borderBottom: '1px solid #e5e7eb',
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 1000
-      }}>
-        <div style={{
-          maxWidth: '1400px',
-          margin: '0 auto',
-          padding: '0.75rem 2rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          {/* Logo/Brand */}
-          <Link
-            to="/"
+      <header
+        style={{
+          background: 'rgba(255, 255, 255, 0.94)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          borderBottom: '1px solid var(--line)',
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 1000,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1320px',
+            margin: '0 auto',
+            padding: '0 clamp(1rem, 3vw, 2rem)',
+            height: '66px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+          }}
+        >
+          {/* Left: Mobile Menu + Brand */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="mobile-menu-btn"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--ink)',
+                cursor: 'pointer',
+                padding: '0.4rem',
+                display: 'none',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '4px',
+              }}
+            >
+              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+
+            <Link
+              to="/"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.55rem',
+                textDecoration: 'none',
+                color: 'var(--ink)',
+                minWidth: 0,
+              }}
+            >
+              <BrandMark />
+              <span
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 600,
+                  fontSize: 'clamp(1.2rem, 2.2vw, 1.45rem)',
+                  letterSpacing: '-0.01em',
+                  color: 'var(--ink)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {companyName}
+              </span>
+            </Link>
+
+            <span
+              className="desktop-only"
+              style={{
+                fontSize: '0.62rem',
+                fontWeight: 600,
+                letterSpacing: '0.16em',
+                color: 'rgba(40, 23, 19, 0.56)',
+                textTransform: 'uppercase',
+                borderLeft: '1px solid var(--line)',
+                paddingLeft: '0.75rem',
+                marginLeft: '0.25rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Wholesale Distributor
+            </span>
+          </div>
+
+          {/* Center: Desktop Navigation */}
+          <nav
+            className="desktop-nav"
+            aria-label="Main navigation"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '0.5rem',
-              textDecoration: 'none',
-              color: '#000'
+              gap: '2rem',
             }}
           >
-            <span style={{
-              fontWeight: 700,
-              fontSize: '1.25rem',
-              letterSpacing: '-0.02em',
-              color: '#000'
-            }}>
-              {company?.name || 'Steel Store'}
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <nav style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '2.5rem'
-          }}
-          className="desktop-nav">
-            {navLinks.map(link => (
-              <Link
-                key={link.to}
-                to={link.to}
-                style={{
-                  color: isActive(link.to) ? '#dc2626' : '#000',
-                  textDecoration: 'none',
-                  fontWeight: 500,
-                  fontSize: '0.95rem',
-                  transition: 'color 0.2s'
-                }}
-                onMouseEnter={(e) => !isActive(link.to) && (e.target.style.color = '#dc2626')}
-                onMouseLeave={(e) => !isActive(link.to) && (e.target.style.color = '#000')}
-              >
-                {link.label}
-              </Link>
-            ))}
+            {navLinks.map((link) => {
+              const active = isActive(link.to);
+              return (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  style={{
+                    color: active ? 'var(--ink)' : 'rgba(40, 23, 19, 0.65)',
+                    textDecoration: 'none',
+                    fontWeight: active ? 600 : 500,
+                    fontSize: '0.875rem',
+                    padding: '0.35rem 0',
+                    borderBottom: active ? '1.5px solid var(--oxblood)' : '1.5px solid transparent',
+                    transition: 'color 0.2s var(--ease-editorial), border-color 0.2s var(--ease-editorial)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          {/* Right Side Actions */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem'
-          }}>
-            {/* Cart Button */}
+          {/* Right: Actions */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <button
-              onClick={openCart}
+              onClick={() => navigate('/products')}
+              aria-label="Search products"
+              className="desktop-only"
               style={{
                 background: 'transparent',
-                border: '1px solid #e5e7eb',
-                borderRadius: '6px',
-                padding: '0.5rem 1rem',
-                color: '#000',
-                fontWeight: 500,
+                border: 'none',
+                color: 'var(--ink)',
                 cursor: 'pointer',
-                display: 'flex',
+                width: '38px',
+                height: '38px',
+                borderRadius: '4px',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.5rem',
-                fontSize: '0.9rem',
-                position: 'relative',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = '#dc2626';
-                e.currentTarget.style.color = '#dc2626';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = '#e5e7eb';
-                e.currentTarget.style.color = '#000';
+                justifyContent: 'center',
               }}
             >
-              <ShoppingCart size={18} />
-              <span className="desktop-only">Cart</span>
+              <Search size={18} strokeWidth={1.75} />
+            </button>
+
+            <button
+              onClick={openCart}
+              aria-label={`Open shopping cart with ${itemCount} items`}
+              style={{
+                background: 'transparent',
+                border: '1px solid transparent',
+                borderRadius: '4px',
+                padding: '0.45rem 0.6rem',
+                color: 'var(--ink)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                position: 'relative',
+                minHeight: '40px',
+              }}
+            >
+              <ShoppingBag size={19} strokeWidth={1.75} />
               {itemCount > 0 && (
-                <span style={{
-                  position: 'absolute',
-                  top: '-8px',
-                  right: '-8px',
-                  background: '#dc2626',
-                  color: 'white',
-                  borderRadius: '999px',
-                  padding: '2px 6px',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  minWidth: '20px',
-                  textAlign: 'center'
-                }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '2px',
+                    right: '0px',
+                    background: 'var(--oxblood)',
+                    color: '#FFFFFF',
+                    borderRadius: '999px',
+                    padding: '1px 5px',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    minWidth: '18px',
+                    lineHeight: '15px',
+                    textAlign: 'center',
+                  }}
+                >
                   {itemCount}
                 </span>
               )}
             </button>
 
-            {/* User Menu - Desktop */}
-            <div className="desktop-nav">
+            {/* Desktop Account */}
+            <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               {user ? (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '1rem'
-                }}>
-                  <Link
-                    to="/profile"
-                    style={{
-                      color: '#000',
-                      textDecoration: 'none',
-                      fontWeight: 500,
-                      fontSize: '0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <User size={18} />
-                    <span>{profile?.name?.split(' ')[0] || 'Profile'}</span>
-                  </Link>
+                <>
                   <Link
                     to="/orders"
                     style={{
-                      color: '#000',
-                      textDecoration: 'none',
+                      color: 'rgba(40, 23, 19, 0.72)',
+                      fontSize: '0.85rem',
                       fontWeight: 500,
-                      fontSize: '0.9rem'
+                      padding: '0.4rem 0.6rem',
                     }}
-                    onMouseEnter={(e) => e.target.style.color = '#dc2626'}
-                    onMouseLeave={(e) => e.target.style.color = '#000'}
                   >
                     Orders
                   </Link>
+                  <Link
+                    to="/profile"
+                    aria-label="My profile"
+                    style={{
+                      color: 'var(--ink)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      padding: '0.4rem 0.7rem',
+                      border: '1px solid var(--line)',
+                      borderRadius: '4px',
+                      background: 'var(--bg-card-well)',
+                    }}
+                  >
+                    <User size={15} />
+                    <span>{profile?.name?.split(' ')[0] || 'Account'}</span>
+                  </Link>
                   <button
                     onClick={handleLogout}
+                    aria-label="Sign out"
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      padding: '0.5rem',
-                      color: '#6b7280',
+                      padding: '0.45rem',
+                      color: 'rgba(40, 23, 19, 0.65)',
                       cursor: 'pointer',
-                      fontSize: '0.9rem',
-                      display: 'flex',
-                      alignItems: 'center'
+                      display: 'inline-flex',
+                      alignItems: 'center',
                     }}
                   >
-                    <LogOut size={18} />
+                    <LogOut size={17} />
                   </button>
-                </div>
+                </>
               ) : (
                 <Link
                   to="/login"
+                  aria-label="Sign in"
                   style={{
-                    background: '#000',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '0.5rem 1.25rem',
-                    color: 'white',
-                    fontWeight: 500,
-                    textDecoration: 'none',
-                    fontSize: '0.9rem',
-                    display: 'inline-block',
-                    transition: 'background 0.2s'
+                    color: 'var(--ink)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    padding: '0.45rem 0.9rem',
+                    border: '1px solid var(--line)',
+                    borderRadius: '4px',
+                    background: '#FFFFFF',
                   }}
-                  onMouseEnter={(e) => e.target.style.background = '#dc2626'}
-                  onMouseLeave={(e) => e.target.style.background = '#000'}
                 >
-                  Login
+                  <User size={15} />
+                  <span>Login</span>
                 </Link>
               )}
             </div>
-
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#000',
-                cursor: 'pointer',
-                padding: '0.5rem',
-                display: 'none'
-              }}
-              className="mobile-menu-btn"
-            >
-              {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Menu */}
+      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
+          className="mobile-menu"
           style={{
             position: 'fixed',
-            top: '60px',
+            top: '66px',
             left: 0,
             right: 0,
-            bottom: 0,
-            background: 'white',
+            bottom: '64px',
+            background: '#FFFFFF',
             zIndex: 999,
-            padding: '2rem',
+            padding: '1.5rem',
             overflowY: 'auto',
-            borderTop: '1px solid #e5e7eb'
+            borderTop: '1px solid var(--line)',
           }}
-          className="mobile-menu"
         >
-          <nav style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            {navLinks.map(link => (
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
                 onClick={() => setMobileMenuOpen(false)}
                 style={{
-                  color: isActive(link.to) ? '#dc2626' : '#000',
-                  textDecoration: 'none',
-                  fontWeight: 500,
-                  fontSize: '1.1rem',
-                  padding: '0.75rem 0',
-                  borderBottom: '1px solid #f3f4f6'
+                  color: isActive(link.to) ? 'var(--oxblood)' : 'var(--ink)',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: isActive(link.to) ? 600 : 500,
+                  fontSize: '1.5rem',
+                  padding: '0.85rem 0',
+                  borderBottom: '1px solid var(--line)',
                 }}
               >
                 {link.label}
@@ -304,30 +379,28 @@ export default function Navbar() {
                   to="/profile"
                   onClick={() => setMobileMenuOpen(false)}
                   style={{
-                    color: '#000',
-                    textDecoration: 'none',
+                    color: 'var(--ink)',
                     fontWeight: 500,
-                    fontSize: '1.1rem',
-                    padding: '0.75rem 0',
-                    borderBottom: '1px solid #f3f4f6',
+                    fontSize: '1rem',
+                    padding: '0.9rem 0',
+                    borderBottom: '1px solid var(--line)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.5rem'
+                    gap: '0.5rem',
                   }}
                 >
-                  <User size={20} />
+                  <User size={18} />
                   {profile?.name || 'Profile'}
                 </Link>
                 <Link
                   to="/orders"
                   onClick={() => setMobileMenuOpen(false)}
                   style={{
-                    color: '#000',
-                    textDecoration: 'none',
+                    color: 'var(--ink)',
                     fontWeight: 500,
-                    fontSize: '1.1rem',
-                    padding: '0.75rem 0',
-                    borderBottom: '1px solid #f3f4f6'
+                    fontSize: '1rem',
+                    padding: '0.9rem 0',
+                    borderBottom: '1px solid var(--line)',
                   }}
                 >
                   My Orders
@@ -335,16 +408,15 @@ export default function Navbar() {
                 <button
                   onClick={handleLogout}
                   style={{
-                    background: '#000',
+                    background: 'var(--oxblood)',
                     border: 'none',
-                    borderRadius: '6px',
-                    padding: '1rem',
+                    borderRadius: '4px',
+                    padding: '0.9rem',
                     color: 'white',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     cursor: 'pointer',
-                    fontSize: '1rem',
-                    textAlign: 'center',
-                    marginTop: '1rem'
+                    fontSize: '0.95rem',
+                    marginTop: '1.25rem',
                   }}
                 >
                   Logout
@@ -355,17 +427,15 @@ export default function Navbar() {
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
                 style={{
-                  background: '#000',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '1rem',
+                  background: 'var(--oxblood)',
+                  borderRadius: '4px',
+                  padding: '0.9rem',
                   color: 'white',
-                  fontWeight: 500,
-                  textDecoration: 'none',
-                  fontSize: '1rem',
+                  fontWeight: 600,
                   textAlign: 'center',
+                  fontSize: '0.95rem',
                   display: 'block',
-                  marginTop: '1rem'
+                  marginTop: '1.25rem',
                 }}
               >
                 Login / Register
@@ -375,20 +445,76 @@ export default function Navbar() {
         </div>
       )}
 
+      {/* Mobile Sticky Bottom Navigation */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="mobile-bottom-nav"
+        style={{
+          display: 'none',
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: '64px',
+          background: '#FFFFFF',
+          borderTop: '1px solid var(--line)',
+          zIndex: 998,
+          padding: '0 0.25rem',
+          alignItems: 'center',
+          justifyContent: 'space-around',
+        }}
+      >
+        {[
+          { to: '/', label: 'Home', icon: HomeIcon },
+          { to: '/products', label: 'Products', icon: LayoutGrid },
+          { to: '/products?view=new-arrivals', label: 'New', icon: Sparkles },
+          { to: '/orders', label: 'Orders', icon: FileText },
+          { to: user ? '/profile' : '/login', label: 'Account', icon: User },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.to);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '2px',
+                color: active ? 'var(--oxblood)' : 'rgba(40, 23, 19, 0.58)',
+                fontSize: '0.68rem',
+                fontWeight: active ? 700 : 500,
+                minWidth: '52px',
+                minHeight: '44px',
+              }}
+            >
+              <Icon size={19} strokeWidth={active ? 2.2 : 1.75} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
       <style>{`
         @media (max-width: 768px) {
           .desktop-nav {
             display: none !important;
           }
           .mobile-menu-btn {
-            display: block !important;
+            display: inline-flex !important;
           }
           .desktop-only {
             display: none !important;
           }
+          .mobile-bottom-nav {
+            display: flex !important;
+          }
         }
         @media (min-width: 769px) {
-          .mobile-menu {
+          .mobile-menu,
+          .mobile-bottom-nav {
             display: none !important;
           }
         }

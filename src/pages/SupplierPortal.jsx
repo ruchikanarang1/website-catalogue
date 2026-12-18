@@ -40,7 +40,7 @@ export default function SupplierPortal() {
                 name: '', 
                 description: '', 
                 image: null, 
-                variants: [{ id: Date.now() + 2, size: '', weight: '', dimensions: '', price: '' }],
+                variants: [{ id: Date.now() + 2, product_code: '', size: '', capacity: '', weight: '', dimensions: '', price: '' }],
                 isExpanded: true 
             }] 
         }
@@ -84,7 +84,7 @@ export default function SupplierPortal() {
                 name: '', 
                 description: '', 
                 image: null, 
-                variants: [{ id: Date.now() + 2, size: '', weight: '', dimensions: '', price: '' }],
+                variants: [{ id: Date.now() + 2, product_code: '', size: '', capacity: '', weight: '', dimensions: '', price: '' }],
                 isExpanded: true 
             }] 
         }]);
@@ -109,7 +109,7 @@ export default function SupplierPortal() {
                         name: '', 
                         description: '', 
                         image: null, 
-                        variants: [{ id: Date.now() + 1, size: '', weight: '', dimensions: '', price: '' }],
+                        variants: [{ id: Date.now() + 1, product_code: '', size: '', capacity: '', weight: '', dimensions: '', price: '' }],
                         isExpanded: true 
                     }] 
                 };
@@ -147,7 +147,7 @@ export default function SupplierPortal() {
                     ...b,
                     products: b.products.map(p => {
                         if (p.id === productId) {
-                            return { ...p, variants: [...p.variants, { id: Date.now(), size: '', weight: '', dimensions: '', price: '' }] };
+                            return { ...p, variants: [...p.variants, { id: Date.now(), product_code: '', size: '', capacity: '', weight: '', dimensions: '', price: '' }] };
                         }
                         return p;
                     })
@@ -206,7 +206,7 @@ export default function SupplierPortal() {
 
     // --- Submission ---
     const handleSubmitAll = async () => {
-        if (!vendorName.trim()) return alert("Please specify your company name.");
+        if (!(vendorName || '').trim()) return alert("Please specify your company name.");
         if (!currentCompanyId) return alert("System Error: Company ID missing. Please refresh.");
         
         let valid = true;
@@ -215,18 +215,18 @@ export default function SupplierPortal() {
         const toTitleCase = (str) => str ? str.trim().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : '';
 
         brands.forEach(b => {
-            if (!b.name.trim()) valid = false;
+            if (!(b.name || '').trim()) valid = false;
             const normalizedBrand = toTitleCase(b.name);
             const normalizedCategory = toTitleCase(b.category);
             
             b.products.forEach(p => {
-                if (!p.name.trim()) valid = false;
+                if (!(p.name || '').trim()) valid = false;
                 productCount++;
                 allSubmissions.push({
                     vendor_name: toTitleCase(vendorName),
                     brand_name: normalizedBrand,
                     category: normalizedCategory,
-                    product_name: p.name.trim(),
+                    product_name: (p.name || '').trim(),
                     description: p.description,
                     image_url: p.image,
                     size_variants: p.variants.map(({ id, ...v }) => v),
@@ -468,7 +468,9 @@ export default function SupplierPortal() {
                                             <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 8px' }}>
                                                 <thead>
                                                     <tr style={{ textAlign: 'left', fontSize: '0.6rem', fontWeight: 900, color: '#94a3b8' }}>
+                                                        <th style={{ padding: '0 8px' }}>CODE</th>
                                                         <th style={{ padding: '0 8px' }}>SIZE</th>
+                                                        <th style={{ padding: '0 8px' }}>CAPACITY</th>
                                                         <th style={{ padding: '0 8px' }}>WEIGHT</th>
                                                         <th style={{ padding: '0 8px' }}>DIMENSIONS</th>
                                                         <th style={{ padding: '0 8px' }}>PRICE (₹)</th>
@@ -478,10 +480,12 @@ export default function SupplierPortal() {
                                                 <tbody>
                                                     {product.variants.map((v, vIdx) => (
                                                         <tr key={v.id}>
-                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="10mm" value={v.size} onChange={e => updateVariant(brand.id, product.id, v.id, 'size', e.target.value)} /></td>
-                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="5kg" value={v.weight} onChange={e => updateVariant(brand.id, product.id, v.id, 'weight', e.target.value)} /></td>
-                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="10x10" value={v.dimensions} onChange={e => updateVariant(brand.id, product.id, v.id, 'dimensions', e.target.value)} /></td>
-                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} type="number" placeholder="0" value={v.price} onChange={e => updateVariant(brand.id, product.id, v.id, 'price', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="PC-01" value={v.product_code || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'product_code', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="10mm" value={v.size || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'size', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="5L" value={v.capacity || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'capacity', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="5kg" value={v.weight || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'weight', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} placeholder="10x10" value={v.dimensions || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'dimensions', e.target.value)} /></td>
+                                                            <td style={{ padding: '0 4px' }}><input style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }} type="number" placeholder="0" value={v.price || ''} onChange={e => updateVariant(brand.id, product.id, v.id, 'price', e.target.value)} /></td>
                                                             <td style={{ padding: '0 4px' }}>
                                                                 <button onClick={() => removeVariant(brand.id, product.id, v.id)} disabled={product.variants.length === 1} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer' }}><X size={16} /></button>
                                                             </td>

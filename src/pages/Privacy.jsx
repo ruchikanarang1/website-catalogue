@@ -13,9 +13,9 @@ export default function Privacy() {
       if (data) {
         setCompany({
           name: data.name || 'Poonam Steel',
-          email: data.contact_email || data.email || 'support@poonamsteel.com',
-          phone: data.contact_phone || data.phone || 'Contact us via phone',
-          address: data.contact_address || data.address || data.location || ''
+          email: data.email || data.contact_email || 'support@poonamsteel.com',
+          phone: data.phone || data.contact_phone || 'Contact us via phone',
+          address: data.address || data.contact_address || data.location || ''
         });
       }
     };

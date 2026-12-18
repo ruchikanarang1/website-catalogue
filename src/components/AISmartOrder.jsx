@@ -21,7 +21,7 @@ export default function AISmartOrder({ onClose }) {
         const fetchCatalogue = async () => {
             const companyId = detectCompanyFromDomain();
             if (!companyId) return;
-            const { data } = await supabase.from('products').select('*').eq('company_id', companyId);
+            const { data } = await supabase.from('products').select('*').eq('company_id', companyId).neq('show_on_website', false);
             if (data) setProducts(data);
         };
         fetchCatalogue();
@@ -34,7 +34,7 @@ export default function AISmartOrder({ onClose }) {
             const rec = new SpeechRecognition();
             rec.continuous = true;
             rec.interimResults = true;
-            rec.lang = 'hi-IN';
+            rec.lang = 'en-IN';
 
             rec.onresult = (event) => {
                 let transcript = '';
@@ -69,6 +69,9 @@ export default function AISmartOrder({ onClose }) {
         if (isRecording) {
             recognitionRef.current.stop();
             setIsRecording(false);
+            if (input.trim()) {
+                parseFullTranscription(input);
+            }
         } else {
             try {
                 recognitionRef.current.start();
@@ -106,11 +109,20 @@ export default function AISmartOrder({ onClose }) {
                 cleanText = cleanText.replace(regex, val);
             });
 
-            const items = cleanText.split(/and|,|\.|\bthen\b/).filter(i => i.trim());
-            return items.map(query => {
-                const qtyMatch = query.match(/\d+/);
-                const quantity = qtyMatch ? parseInt(qtyMatch[0]) : 1;
-                const searchTerm = query.replace(/\d+/, '').trim();
+            // Split on newlines, semicolons, connectors, or commas followed by a word (keep "1,2,3,4,5" and "0 to 5" together)
+            const items = cleanText
+                .replace(/([a-zA-Z])\s+(\d+\s+(?!to\b|se\b)[a-zA-Z])/gi, '$1; $2')
+                .split(/\n|;|&|,(?=\s*[a-zA-Z])|\band\b|\bthen\b|\bnext\b|\baur\b/i)
+                .filter(i => i.trim());
+            return items.flatMap(query => {
+                // Only treat a number as quantity if it's leading (e.g. "20 kadai") or followed by a unit (e.g. "20 pieces")
+                const leadingQty = query.match(/^\s*(\d+)\b/);
+                const unitQty = query.match(/\b(\d+)\s*(?:pieces?|pcs?|nos?|bundles?|kg)\b/i);
+                const qtyMatch = leadingQty || unitQty;
+                const quantity = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
+                const searchTerm = qtyMatch
+                    ? query.replace(qtyMatch[0], '').trim()
+                    : query.trim();
                 if (!searchTerm) return null;
 
                 const keywords = searchTerm.split(/\s+/).filter(k => k.length >= 2);
@@ -153,10 +165,46 @@ export default function AISmartOrder({ onClose }) {
                     else if (typeof bestMatch.size === 'string') pVariants = bestMatch.size.split(',').map(s=>s.trim());
 
                     if (pVariants.length > 0) {
-                        selectedSize = pVariants[0];
-                        pVariants.forEach(v => {
-                            if (searchTerm.includes(v.toLowerCase())) selectedSize = v;
-                        });
+                        if (/\b(all\s*sizes?|sabhi\s*size|saare\s*size|full\s*set)\b/i.test(searchTerm)) {
+                            return pVariants.map(v => ({ original: query, product: bestMatch, quantity, selectedSize: v }));
+                        }
+
+                        const rangeMatch = searchTerm.match(/(\d+)\s*(?:se|to|-)\s*(\d+)/i);
+                        let matchedSizes = [];
+
+                        if (rangeMatch) {
+                            const rStart = parseInt(rangeMatch[1], 10);
+                            const rEnd = parseInt(rangeMatch[2], 10);
+                            const minR = Math.min(rStart, rEnd);
+                            const maxR = Math.max(rStart, rEnd);
+
+                            matchedSizes = pVariants.filter(v => {
+                                const vRange = v.match(/(\d+)\s*[-–]\s*(\d+)/);
+                                if (vRange) {
+                                    const vStart = parseInt(vRange[1], 10);
+                                    const vEnd = parseInt(vRange[2], 10);
+                                    return vStart >= minR && vEnd <= maxR;
+                                }
+                                const vNum = v.match(/\d+/);
+                                if (vNum) {
+                                    const n = parseInt(vNum[0], 10);
+                                    return n >= minR && n <= maxR;
+                                }
+                                return false;
+                            });
+                        }
+
+                        if (matchedSizes.length === 0) {
+                            matchedSizes = pVariants.filter(v => {
+                                const escaped = v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(searchTerm);
+                            });
+                        }
+
+                        if (matchedSizes.length > 1) {
+                            return matchedSizes.map(v => ({ original: query, product: bestMatch, quantity, selectedSize: v }));
+                        }
+                        selectedSize = matchedSizes[0] || pVariants[0];
                     }
 
                     return { original: query, product: bestMatch, quantity, selectedSize };
@@ -171,6 +219,7 @@ export default function AISmartOrder({ onClose }) {
     // Split and commit input whenever trigger words like "next", "then", "aur" are spoken/typed
     useEffect(() => {
         const checkForTriggersAndParse = async () => {
+            return; // Disabled on-the-go auto-commit: full transcription is parsed when recording stops or user clicks "Parse Full Order"
             if (!input || !input.trim() || products.length === 0) return;
 
             const triggers = ['next', 'then', 'aur'];
@@ -424,6 +473,52 @@ export default function AISmartOrder({ onClose }) {
         if (onClose) onClose();
     };
 
+    const parseFullTranscription = async (textToParse = input) => {
+        const clean = textToParse?.trim();
+        if (!clean || products.length === 0) return;
+
+        setIsProcessing(true);
+        let parsed = [];
+        try {
+            if (hasGemini && clean.length > 3) {
+                const geminiData = await parseOrderWithGemini(clean, products);
+                if (geminiData && Array.isArray(geminiData)) {
+                    parsed = geminiData.map(item => ({
+                        original: item.original || "Smart Match",
+                        product: products.find(p => p.id === item.product_id) || null,
+                        quantity: item.quantity || 1,
+                        selectedSize: item.selectedSize || null
+                    }));
+                } else {
+                    parsed = processLocalInput(clean);
+                }
+            } else {
+                parsed = processLocalInput(clean);
+            }
+
+            const matchedItems = parsed
+                .filter(res => res.product)
+                .map(res => {
+                    const defaultSize = res.product.size_variants?.[0]?.size || (Array.isArray(res.product.size) ? res.product.size[0] : (typeof res.product.size === 'string' ? res.product.size.split(',')[0].trim() : ''));
+                    return {
+                        id: `${res.product.id}-${res.selectedSize || defaultSize}-${Date.now()}-${Math.random()}`,
+                        product: res.product,
+                        selectedSize: res.selectedSize || defaultSize,
+                        quantity: res.quantity || 1
+                    };
+                });
+
+            if (matchedItems.length > 0) {
+                setSmartItems(prev => [...prev, ...matchedItems]);
+                setInput('');
+            }
+        } catch (err) {
+            console.error("Full transcription parse error:", err);
+        } finally {
+            setIsProcessing(false);
+        }
+    };
+
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -433,26 +528,28 @@ export default function AISmartOrder({ onClose }) {
 
     return (
         <div style={{
-            padding: '1.5rem', background: '#0f172a', borderRadius: '20px', color: 'white',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.4)', border: '1px solid #1e293b',
+            padding: '1.5rem', background: 'var(--paper, #FAF7F2)', borderRadius: '18px', color: 'var(--ink, #281713)',
+            boxShadow: '0 24px 60px rgba(40, 23, 19, 0.22)', border: '1px solid var(--line, #E6DFD5)',
             position: 'relative', overflow: 'hidden'
         }}>
             <div style={{ position: 'relative', zIndex: 1 }}>
                 {/* Minimal Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ background: '#1e293b', padding: '8px', borderRadius: '10px' }}>
-                            <Sparkles size={18} color="#fbbf24" />
+                        <div style={{ background: 'var(--oxblood, #612C25)', padding: '9px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <Sparkles size={18} color="#FFFFFF" />
                         </div>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>Poonam AI Assistant</h3>
-                            <p style={{ margin: 0, fontSize: '0.6rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-                                {isProcessing ? "Analyzing input..." : (hasGemini ? 'Gemini 2.0 Engine' : 'Local Intelligence')}
-                            </p>
+                            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 600, fontFamily: 'var(--font-display)', color: 'var(--ink, #281713)' }}>Poonam AI Assistant</h3>
+                            {isProcessing && (
+                                <p style={{ margin: 0, fontSize: '0.65rem', color: 'rgba(40, 23, 19, 0.6)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                                    Analyzing input...
+                                </p>
+                            )}
                         </div>
                     </div>
                     {onClose && (
-                        <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}>
+                        <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'rgba(40, 23, 19, 0.6)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}>
                             <X size={18} />
                         </button>
                     )}
@@ -463,19 +560,20 @@ export default function AISmartOrder({ onClose }) {
                     <textarea
                         value={input} onChange={e => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder={isRecording ? "Listening..." : "Paste your WhatsApp order or speak... (Say 'next' to separate items)"}
+                        placeholder={isRecording ? "Listening..." : "Paste your WhatsApp order or speak (e.g. 2 kadai, 5 plate)..."}
                         style={{
-                            width: '100%', minHeight: '100px', background: '#020617',
-                            border: isRecording ? '1px solid #ef4444' : '1px solid #1e293b',
-                            borderRadius: '12px', padding: '1rem', color: 'white', fontSize: '0.95rem',
+                            width: '100%', minHeight: '104px', background: '#FFFFFF',
+                            border: isRecording ? '1.5px solid #dc2626' : '1px solid var(--line, #E6DFD5)',
+                            borderRadius: '12px', padding: '1rem', paddingRight: '3.25rem', color: 'var(--ink, #281713)', fontSize: '0.95rem',
                             outline: 'none', transition: 'all 0.2s', resize: 'none', lineHeight: '1.5'
                         }}
                     />
                     <button
                         onClick={toggleRecording}
+                        aria-label={isRecording ? 'Stop recording' : 'Start voice input'}
                         style={{
                             position: 'absolute', bottom: '10px', right: '10px',
-                            background: isRecording ? '#ef4444' : '#1e293b', border: 'none',
+                            background: isRecording ? '#dc2626' : 'var(--oxblood, #612C25)', border: 'none',
                             borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s'
                         }}
@@ -483,6 +581,28 @@ export default function AISmartOrder({ onClose }) {
                         {isRecording ? <X size={18} color="white" /> : <Mic size={18} color="white" />}
                     </button>
                 </div>
+
+                {input.trim().length > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.75rem', marginBottom: '1rem' }}>
+                        <button
+                            type="button"
+                            onClick={() => parseFullTranscription(input)}
+                            disabled={isProcessing}
+                            style={{
+                                background: '#FFFFFF',
+                                color: 'var(--oxblood, #612C25)',
+                                border: '1px solid var(--line, #E6DFD5)',
+                                borderRadius: '999px',
+                                padding: '0.35rem 0.85rem',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                cursor: isProcessing ? 'wait' : 'pointer',
+                            }}
+                        >
+                            {isProcessing ? 'Analyzing...' : 'Parse Full Order'}
+                        </button>
+                    </div>
+                )}
 
                 {/* Detected Items Preview */}
                 {results.length > 0 && (
@@ -536,18 +656,18 @@ export default function AISmartOrder({ onClose }) {
                 {smartItems.length > 0 && (
                     <div style={{
                         marginBottom: '1.25rem',
-                        background: '#020617',
-                        border: '1px solid #1e293b',
+                        background: '#FFFFFF',
+                        border: '1px solid var(--line, #E6DFD5)',
                         borderRadius: '12px',
-                        padding: '0.75rem',
-                        maxHeight: '200px',
+                        padding: '0.85rem',
+                        maxHeight: '220px',
                         overflowY: 'auto'
                     }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', borderBottom: '1px solid #1e293b', paddingBottom: '0.4rem' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>Smart Order List ({smartItems.length})</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', borderBottom: '1px solid var(--line, #E6DFD5)', paddingBottom: '0.45rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--oxblood, #612C25)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Smart Order List ({smartItems.length})</span>
                             <button 
                                 onClick={() => setSmartItems([])} 
-                                style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
                             >
                                 CLEAR ALL
                             </button>
@@ -568,13 +688,13 @@ export default function AISmartOrder({ onClose }) {
                                 return (
                                     <div key={item.id} style={{
                                         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
-                                        background: '#0f172a', padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e293b'
+                                        background: 'var(--paper, #FAF7F2)', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--line, #E6DFD5)'
                                     }}>
                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontSize: '0.8rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink, #281713)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                 {item.product.name}
                                             </div>
-                                            <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 600 }}>
+                                            <div style={{ fontSize: '0.65rem', color: 'rgba(40, 23, 19, 0.58)', fontWeight: 600 }}>
                                                 {item.product.brand || 'No Brand'}
                                             </div>
                                         </div>
@@ -588,8 +708,8 @@ export default function AISmartOrder({ onClose }) {
                                                     setSmartItems(prev => prev.map(si => si.id === item.id ? { ...si, selectedSize: newSize } : si));
                                                 }}
                                                 style={{
-                                                    background: '#020617', color: 'white', border: '1px solid #1e293b',
-                                                    borderRadius: '6px', fontSize: '0.7rem', padding: '2px 4px', outline: 'none', cursor: 'pointer'
+                                                    background: '#FFFFFF', color: 'var(--ink, #281713)', border: '1px solid var(--line, #E6DFD5)',
+                                                    borderRadius: '6px', fontSize: '0.72rem', padding: '3px 6px', outline: 'none', cursor: 'pointer'
                                                 }}
                                             >
                                                 {sizeVariants.map(v => (
@@ -599,7 +719,7 @@ export default function AISmartOrder({ onClose }) {
                                         )}
 
                                         {/* Quantity Controls */}
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#020617', border: '1px solid #1e293b', borderRadius: '6px', padding: '2px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#FFFFFF', border: '1px solid var(--line, #E6DFD5)', borderRadius: '6px', padding: '2px 4px', color: 'var(--ink, #281713)' }}>
                                             <button
                                                 onClick={() => {
                                                     if (item.quantity > 1) {
@@ -643,11 +763,11 @@ export default function AISmartOrder({ onClose }) {
                 <button
                     disabled={smartItems.length === 0 && !results.some(r => r.product)} onClick={handleAddAll}
                     style={{
-                        width: '100%', padding: '0.85rem',
-                        background: (smartItems.length > 0 || results.some(r => r.product)) ? '#3b82f6' : '#1e293b',
-                        color: 'white', border: 'none', borderRadius: '12px', fontWeight: 800, fontSize: '0.9rem',
+                        width: '100%', padding: '0.9rem',
+                        background: (smartItems.length > 0 || results.some(r => r.product)) ? 'var(--oxblood, #612C25)' : '#E8E1D7',
+                        color: (smartItems.length > 0 || results.some(r => r.product)) ? '#FFFFFF' : 'rgba(40, 23, 19, 0.45)',
+                        border: 'none', borderRadius: '12px', fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.04em',
                         cursor: (smartItems.length > 0 || results.some(r => r.product)) ? 'pointer' : 'not-allowed',
-                        opacity: (smartItems.length > 0 || results.some(r => r.product)) ? 1 : 0.5,
                         transition: 'all 0.2s'
                     }}
                 >

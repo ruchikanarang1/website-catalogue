@@ -16,8 +16,8 @@ export default function CartDrawer() {
   const [referenceCode, setReferenceCode] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const orange = '#dc2626'; // Red accent
-  const navy = '#000000'; // Black
+  const orange = '#612C25'; // Oxblood accent
+  const navy = '#281713'; // Ink charcoal
 
   // Reset state when drawer opens
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function CartDrawer() {
     }
   };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (isQuote = false) => {
     if (cart.length === 0) {
       setError('Your cart is empty');
       return;
@@ -78,11 +78,7 @@ export default function CartDrawer() {
       return;
     }
 
-    // Check reference code
-    if (!referenceCode.trim()) {
-      setError('Reference code is required');
-      return;
-    }
+    // Reference code is optional
 
     setLoading(true);
     setError('');
@@ -112,7 +108,7 @@ export default function CartDrawer() {
           unit: item.selectedUnit || item.unit || 'pieces'
         })),
         total: total,
-        status: 'received',
+        status: isQuote ? 'on_hold' : 'received',
         created_at: new Date().toISOString()
       };
 
@@ -126,6 +122,67 @@ export default function CartDrawer() {
       if (insertError) {
         console.error('Order submission error:', insertError);
         throw new Error('Failed to submit order');
+      }
+
+      // Fetch company details for WhatsApp
+      let companyPhone = '';
+      let companyName = 'Poonam Steel';
+      try {
+        const { data: compData } = await supabase
+          .from('companies')
+          .select('name, contact_phone, phone')
+          .eq('id', companyId)
+          .single();
+        if (compData) {
+          companyPhone = compData.phone || compData.contact_phone || '';
+          if (compData.name) {
+            companyName = compData.name;
+          }
+        }
+      } catch (e) {
+        console.error('Error fetching company details for WhatsApp:', e);
+      }
+
+      if (isQuote) {
+        // Open WhatsApp link with pre-written cart message
+        try {
+          const phone = companyPhone ? companyPhone.replace(/\D/g, '') : '';
+          const formattedPhone = phone.length === 10 ? `91${phone}` : phone;
+          
+          const itemsList = cart.map(item => `- *${item.name}*${item.selectedSize ? ` (Size: ${item.selectedSize})` : ''} x ${item.quantity} ${item.selectedUnit || item.unit || 'pieces'}`).join('\n');
+          
+          const message = `Hi, I would like to request a quote for the following products:
+${itemsList}
+
+Could you please provide the pricing and availability?`;
+
+          const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
+          window.open(waUrl, '_blank');
+          console.log('[WhatsApp Success] Redirected to WhatsApp with cart quote request successfully');
+        } catch (wsErr) {
+          console.error('[WhatsApp Error] Failed to open WhatsApp link:', wsErr);
+        }
+      } else {
+        // Send WhatsApp notification for Website Order
+        try {
+          const orderIdShort = data.order_number || `#${data.id.slice(0, 8)}`;
+          await supabase.functions.invoke('send-whatsapp', {
+            body: {
+              company_id: companyId,
+              to: profile.phone || '',
+              template_name: 'order_received',
+              components: [
+                profile.name || 'Customer',
+                orderIdShort,
+                companyName,
+                'for order details check : poonamsteel.in/orders'
+              ]
+            }
+          });
+          console.log('[WhatsApp Success] Web checkout notification triggered successfully');
+        } catch (wsErr) {
+          console.error('[WhatsApp Error] Failed to trigger checkout notification:', wsErr);
+        }
       }
 
       // Clear cart and show success
@@ -266,7 +323,7 @@ export default function CartDrawer() {
                 fontWeight: 600,
                 color: navy
               }}>
-                Reference Code *
+                Reference Code (Optional)
               </label>
               <input
                 type="text"
@@ -307,7 +364,7 @@ export default function CartDrawer() {
               </span>
             </div>
             <button
-              onClick={handlePlaceOrder}
+              onClick={() => handlePlaceOrder(false)}
               disabled={cart.length === 0 || loading}
               style={{
                 width: '100%',
@@ -319,7 +376,8 @@ export default function CartDrawer() {
                 fontSize: '0.9375rem',
                 fontWeight: 600,
                 cursor: cart.length === 0 || loading ? 'not-allowed' : 'pointer',
-                transition: 'background 0.2s'
+                transition: 'background 0.2s',
+                marginBottom: '0.5rem'
               }}
               onMouseEnter={(e) => {
                 if (cart.length > 0 && !loading) e.currentTarget.style.background = '#b91c1c';
@@ -330,6 +388,46 @@ export default function CartDrawer() {
             >
               {loading ? 'Submitting...' : user ? 'Place Order' : 'Login to Checkout'}
             </button>
+
+            {user && cart.length > 0 && (
+              <button
+                onClick={() => handlePlaceOrder(true)}
+                disabled={loading}
+                style={{
+                  width: '100%',
+                  background: 'white',
+                  color: '#000',
+                  border: '1.5px solid #000',
+                  borderRadius: '4px',
+                  padding: '0.875rem',
+                  fontSize: '0.9375rem',
+                  fontWeight: 600,
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s',
+                  marginBottom: '0.75rem'
+                }}
+                onMouseEnter={(e) => {
+                  if (!loading) e.currentTarget.style.background = '#f3f4f6';
+                }}
+                onMouseLeave={(e) => {
+                  if (!loading) e.currentTarget.style.background = 'white';
+                }}
+              >
+                Request Quote
+              </button>
+            )}
+
+            {user && cart.length > 0 && (
+              <p style={{
+                margin: '0.5rem 0 0',
+                fontSize: '0.75rem',
+                color: '#6b7280',
+                lineHeight: 1.4,
+                textAlign: 'center'
+              }}>
+                Once you have requested a quote, your order will go on hold. Once you're happy with the quote, you can place the order directly from the website again.
+              </p>
+            )}
           </div>
         )}
 
