@@ -49,13 +49,13 @@ export default function Home({ onOpenAI }) {
   useEffect(() => {
     if (!companyId) return;
     const load = async () => {
-      const [{ data: products }, { data: na }, { data: comp }] = await Promise.all([
+      const [{ data: fConfig }, { data: na }, { data: comp }] = await Promise.all([
         supabase
-          .from('products')
-          .select('*')
+          .from('configs')
+          .select('value')
           .eq('company_id', companyId)
-          .neq('show_on_website', false)
-          .limit(24),
+          .eq('key', 'featured_products')
+          .maybeSingle(),
         supabase
           .from('products')
           .select('*')
@@ -65,7 +65,22 @@ export default function Home({ onOpenAI }) {
           .limit(10),
         supabase.from('companies').select('*').eq('id', companyId).single(),
       ]);
-      setFeaturedProducts(products || []);
+
+      const customFeaturedIds = fConfig?.value?.ids;
+      if (Array.isArray(customFeaturedIds) && customFeaturedIds.length > 0) {
+        const { data: products } = await supabase
+          .from('products')
+          .select('*')
+          .eq('company_id', companyId)
+          .in('id', customFeaturedIds)
+          .neq('show_on_website', false);
+
+        const productMap = new Map((products || []).map((p) => [p.id, p]));
+        setFeaturedProducts(customFeaturedIds.map((id) => productMap.get(id)).filter(Boolean));
+      } else {
+        setFeaturedProducts([]);
+      }
+
       setNewArrivals(na || []);
       setCompany(comp);
     };

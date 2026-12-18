@@ -34,6 +34,8 @@ export default function Products() {
   const [sortBy, setSortBy] = useState('name');
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState('');
+  const [brandSearch, setBrandSearch] = useState('');
 
   useEffect(() => {
     const cat = new URLSearchParams(location.search).get('category');
@@ -181,41 +183,41 @@ export default function Products() {
             }}
           />
           <div style={{ position: 'relative', zIndex: 1 }}>
-          <p
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 600,
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-              color: 'rgba(255, 255, 255, 0.72)',
-              marginBottom: '0.45rem',
-            }}
-          >
-            {isNewArrivalsView ? 'Latest Additions' : 'Our Catalogue'}
-          </p>
-          <h1
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontStyle: 'italic',
-              fontSize: 'clamp(2rem, 4vw, 3rem)',
-              fontWeight: 500,
-              color: '#FFFFFF',
-              marginBottom: '0.5rem',
-              lineHeight: 1.05,
-            }}
-          >
-            {isNewArrivalsView ? 'New Arrivals' : 'Products'}
-          </h1>
-          <p
-            style={{
-              color: 'rgba(255, 255, 255, 0.8)',
-              fontSize: '0.92rem',
-              maxWidth: '460px',
-              margin: 0,
-            }}
-          >
-            Explore stainless steel kitchenware across categories, brands and sizes.
-          </p>
+            <p
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 600,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+                color: 'rgba(255, 255, 255, 0.72)',
+                marginBottom: '0.45rem',
+              }}
+            >
+              {isNewArrivalsView ? 'Latest Additions' : 'Our Catalogue'}
+            </p>
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontStyle: 'italic',
+                fontSize: 'clamp(2rem, 4vw, 3rem)',
+                fontWeight: 500,
+                color: '#FFFFFF',
+                marginBottom: '0.5rem',
+                lineHeight: 1.05,
+              }}
+            >
+              {isNewArrivalsView ? 'New Arrivals' : 'Products'}
+            </h1>
+            <p
+              style={{
+                color: 'rgba(255, 255, 255, 0.8)',
+                fontSize: '0.92rem',
+                maxWidth: '460px',
+                margin: 0,
+              }}
+            >
+              Explore stainless steel kitchenware across categories, brands and sizes.
+            </p>
           </div>
         </section>
 
@@ -299,6 +301,55 @@ export default function Products() {
             <SlidersHorizontal size={15} />
             <span>Filters</span>
           </button>
+
+          {/* Top Category Dropdown */}
+          <select
+            aria-label="Filter by category"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E2DAD0',
+              borderRadius: '8px',
+              padding: '0.6rem 0.85rem',
+              minHeight: '44px',
+              fontSize: '0.84rem',
+              color: '#1E1815',
+              outline: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            {categoryList.map((cat) => (
+              <option key={cat.name} value={cat.name}>
+                {cat.label} ({cat.count})
+              </option>
+            ))}
+          </select>
+
+          {/* Top Brand Dropdown */}
+          <select
+            aria-label="Filter by brand"
+            value={selectedBrands[0] || ''}
+            onChange={(e) => setSelectedBrands(e.target.value ? [e.target.value] : [])}
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E2DAD0',
+              borderRadius: '8px',
+              padding: '0.6rem 0.85rem',
+              minHeight: '44px',
+              fontSize: '0.84rem',
+              color: '#1E1815',
+              outline: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="">All Brands</option>
+            {brandList.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name} ({b.count})
+              </option>
+            ))}
+          </select>
 
           <div
             style={{
@@ -406,50 +457,70 @@ export default function Products() {
                   fontSize: '1.1rem',
                   fontWeight: 600,
                   color: '#1E1815',
-                  marginBottom: '0.75rem',
+                  marginBottom: '0.6rem',
                 }}
               >
                 Categories
               </h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                {categoryList.map((cat) => {
-                  const active = selectedCategory === cat.name;
-                  return (
-                    <button
-                      key={cat.name}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategory(cat.name);
-                        setMobileFiltersOpen(false);
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: active ? '#F4EAE0' : 'transparent',
-                        color: active ? '#543222' : '#4A403A',
-                        fontWeight: active ? 600 : 500,
-                        fontSize: '0.84rem',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                        <LayoutGrid size={14} strokeWidth={1.75} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {cat.label}
+              <input
+                type="text"
+                value={categorySearch}
+                onChange={(e) => setCategorySearch(e.target.value)}
+                placeholder="Search categories..."
+                aria-label="Search categories"
+                style={{
+                  width: '100%',
+                  padding: '0.45rem 0.65rem',
+                  marginBottom: '0.6rem',
+                  fontSize: '0.8rem',
+                  border: '1px solid #E2DAD0',
+                  borderRadius: '6px',
+                  background: '#FAF7F2',
+                  color: '#1E1815',
+                  outline: 'none',
+                }}
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxHeight: '220px', overflowY: 'auto' }}>
+                {categoryList
+                  .filter((cat) => cat.label.toLowerCase().includes(categorySearch.toLowerCase()))
+                  .map((cat) => {
+                    const active = selectedCategory === cat.name;
+                    return (
+                      <button
+                        key={cat.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.name);
+                          setMobileFiltersOpen(false);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          width: '100%',
+                          padding: '0.5rem 0.65rem',
+                          borderRadius: '6px',
+                          border: 'none',
+                          background: active ? '#F4EAE0' : 'transparent',
+                          color: active ? '#543222' : '#4A403A',
+                          fontWeight: active ? 600 : 500,
+                          fontSize: '0.84rem',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                          <LayoutGrid size={14} strokeWidth={1.75} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {cat.label}
+                          </span>
                         </span>
-                      </span>
-                      <span style={{ fontSize: '0.76rem', color: '#6B6058', flexShrink: 0 }}>
-                        {cat.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span style={{ fontSize: '0.76rem', color: '#6B6058', flexShrink: 0 }}>
+                          {cat.count}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
 
@@ -462,13 +533,34 @@ export default function Products() {
                     fontSize: '1.1rem',
                     fontWeight: 600,
                     color: '#1E1815',
-                    marginBottom: '0.75rem',
+                    marginBottom: '0.6rem',
                   }}
                 >
-                  Brand
+                  Brands
                 </h2>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                  {visibleBrands.map((b) => {
+                <input
+                  type="text"
+                  value={brandSearch}
+                  onChange={(e) => setBrandSearch(e.target.value)}
+                  placeholder="Search brands..."
+                  aria-label="Search brands"
+                  style={{
+                    width: '100%',
+                    padding: '0.45rem 0.65rem',
+                    marginBottom: '0.6rem',
+                    fontSize: '0.8rem',
+                    border: '1px solid #E2DAD0',
+                    borderRadius: '6px',
+                    background: '#FAF7F2',
+                    color: '#1E1815',
+                    outline: 'none',
+                  }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '220px', overflowY: 'auto' }}>
+                  {(brandSearch.trim()
+                    ? brandList.filter((b) => b.name.toLowerCase().includes(brandSearch.toLowerCase()))
+                    : visibleBrands
+                  ).map((b) => {
                     const checked = selectedBrands.includes(b.name);
                     return (
                       <label

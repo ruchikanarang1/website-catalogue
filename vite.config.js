@@ -9,30 +9,30 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: ['Poonam Stainless Steel Logo.png'],
       manifest: {
         name: 'Poonam Stainless Steel',
         short_name: 'Poonam Steel',
         description: 'Explore our high-quality stainless steel products.',
-        theme_color: '#863bff',
-        background_color: '#ffffff',
+        theme_color: '#612C25',
+        background_color: '#FAF7F2',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: 'Poonam Stainless Steel Logo.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'Poonam Stainless Steel Logo.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'Poonam Stainless Steel Logo.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'
