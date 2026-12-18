@@ -21,6 +21,7 @@ import SupplierPortal from './pages/SupplierPortal';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import AISmartOrder from './components/AISmartOrder';
+import InstallAppToast from './components/InstallAppToast';
 import { Sparkles } from 'lucide-react';
 
 // Handles OAuth redirect back into the website
@@ -74,17 +75,27 @@ function ProfileIncompletePrompt() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname, search]);
+  return null;
+}
+
 function App() {
   const [isAIOpen, setIsAIOpen] = useState(false);
 
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <CartProvider>
           <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
             <Navbar />
             <CartDrawer />
             <ProfileIncompletePrompt />
+            <InstallAppToast />
 
             {/* AI Assistant FAB */}
             <button

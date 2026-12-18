@@ -477,6 +477,7 @@ export default function Navbar() {
             <Link
               key={item.to}
               to={item.to}
+              onClick={() => window.scrollTo(0, 0)}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
