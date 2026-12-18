@@ -28,6 +28,11 @@
   padding: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -36,6 +41,7 @@ body {
   font-family: var(--font-body);
   overflow-x: hidden;
   line-height: 1.55;
+  -webkit-overflow-scrolling: touch;
 }
 
 #root {

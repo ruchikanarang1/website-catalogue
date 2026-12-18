@@ -58,8 +58,8 @@ Could you please provide the pricing and availability?`;
     product.images && product.images.length > 0
       ? product.images
       : product.image_url
-      ? [product.image_url]
-      : [];
+        ? [product.image_url]
+        : [];
 
   const handleNextImage = (e) => {
     e.stopPropagation();
@@ -112,7 +112,7 @@ Could you please provide the pricing and availability?`;
       <div
         style={{
           position: 'relative',
-          aspectRatio: '4 / 3',
+          aspectRatio: '4 / 5',
           background: '#FFFFFF',
           overflow: 'hidden',
           borderBottom: '1px solid rgba(40, 23, 19, 0.08)',
@@ -125,25 +125,25 @@ Could you please provide the pricing and availability?`;
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-  padding: 0,
-  background: images.length > 0 && !imageError ? '#FFFFFF' : '#F8F5F0',
-}}
->
-  {images.length > 0 && !imageError ? (
-    <>
-      <img
-        src={images[currentImgIdx]}
-        alt={product.name}
-        loading="lazy"
-        onError={() => setImageError(true)}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          transition: 'transform 0.3s var(--ease-editorial)',
-          transform: isHovered ? 'scale(1.03)' : 'scale(1)',
-        }}
-      />
+            padding: 0,
+            background: images.length > 0 && !imageError ? '#FFFFFF' : '#F8F5F0',
+          }}
+        >
+          {images.length > 0 && !imageError ? (
+            <>
+              <img
+                src={images[currentImgIdx]}
+                alt={product.name}
+                loading="lazy"
+                onError={() => setImageError(true)}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transition: 'transform 0.3s var(--ease-editorial)',
+                  transform: isHovered ? 'scale(1.03)' : 'scale(1)',
+                }}
+              />
               {images.length > 1 && isHovered && (
                 <>
                   <button

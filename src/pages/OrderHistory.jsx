@@ -74,8 +74,8 @@ export default function OrderHistory() {
   const [hasMore, setHasMore] = useState(false);
   const [holdToast, setHoldToast] = useState(null); // { count, orderId }
 
-  const orange = '#FF6A00';
-  const navy = '#0f172a';
+  const orange = 'var(--oxblood, #612C25)';
+  const navy = 'var(--ink, #281713)';
   const ORDERS_PER_PAGE = 20;
 
   useEffect(() => {
@@ -235,7 +235,7 @@ export default function OrderHistory() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#f8fafc',
+      background: 'var(--paper, #FAF7F2)',
       paddingTop: '80px'
     }}>
       <div style={{
@@ -249,28 +249,29 @@ export default function OrderHistory() {
           marginBottom: '3rem'
         }}>
           <div style={{
-            width: '80px',
-            height: '80px',
-            background: `${orange}15`,
+            width: '72px',
+            height: '72px',
+            background: 'rgba(97, 44, 37, 0.1)',
             borderRadius: '50%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            margin: '0 auto 1.5rem'
+            margin: '0 auto 1.25rem'
           }}>
-            <ShoppingBag size={40} color={orange} />
+            <ShoppingBag size={34} color="var(--oxblood, #612C25)" />
           </div>
           <h1 style={{
-            fontSize: 'clamp(2rem, 4vw, 2.5rem)',
-            fontWeight: 800,
-            color: navy,
-            margin: '0 0 0.5rem'
+            fontFamily: 'var(--font-display)',
+            fontSize: 'clamp(2.1rem, 4vw, 2.75rem)',
+            fontWeight: 600,
+            color: 'var(--ink, #281713)',
+            margin: '0 0 0.4rem'
           }}>
             Order History
           </h1>
           <p style={{
-            fontSize: '1rem',
-            color: '#64748b',
+            fontSize: '0.95rem',
+            color: 'rgba(40, 23, 19, 0.65)',
             margin: 0
           }}>
             View and track your past orders
@@ -283,7 +284,7 @@ export default function OrderHistory() {
           borderRadius: '12px',
           padding: '1rem',
           marginBottom: '2rem',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #E6DFD5',
           display: 'flex',
           alignItems: 'center',
           gap: '1rem',
@@ -318,7 +319,7 @@ export default function OrderHistory() {
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: `1.5px solid ${statusFilter === status ? orange : '#e2e8f0'}`,
+                  border: `1.5px solid ${statusFilter === status ? orange : '#E6DFD5'}`,
                   background: statusFilter === status ? orange : 'white',
                   color: statusFilter === status ? 'white' : '#64748b',
                   transition: 'all 0.15s',
@@ -354,7 +355,7 @@ export default function OrderHistory() {
             color: '#94a3b8',
             background: 'white',
             borderRadius: '16px',
-            border: '1px solid #e2e8f0'
+            border: '1px solid #E6DFD5'
           }}>
             <Package size={48} style={{ marginBottom: '1rem', opacity: 0.4 }} />
             <h3 style={{ color: '#64748b', margin: '0 0 0.5rem' }}>No orders found</h3>
@@ -377,7 +378,7 @@ export default function OrderHistory() {
                   style={{
                     background: 'white',
                     borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #E6DFD5',
                     overflow: 'hidden',
                     transition: 'box-shadow 0.2s'
                   }}
@@ -403,9 +404,9 @@ export default function OrderHistory() {
                         marginBottom: '0.5rem'
                       }}>
                         <span style={{
-                          fontSize: '0.9rem',
+                          fontSize: '0.92rem',
                           fontWeight: 700,
-                          color: navy
+                          color: 'var(--ink, #281713)'
                         }}>
                           {order.order_number || `Order #${order.id.slice(0, 8)}`}
                         </span>
@@ -536,7 +537,7 @@ export default function OrderHistory() {
                   {/* Order Details (Expanded) */}
                   {selectedOrder === order.id && (
                     <div style={{
-                      borderTop: '1px solid #e2e8f0',
+                      borderTop: '1px solid #E6DFD5',
                       padding: '1.5rem',
                       background: '#f8fafc'
                     }}>
@@ -544,12 +545,58 @@ export default function OrderHistory() {
                       {(() => {
                         const { steps, activeIndex, cancelled } = getLifecycleState(order.status);
                         return (
+                          <>
+                          {/* Items Ordered (shown first so products are immediately visible) */}
+                          {order.items && order.items.length > 0 && (
+                            <div style={{
+                              background: 'white',
+                              borderRadius: '12px',
+                              padding: '1.25rem',
+                              marginBottom: '1rem',
+                              border: '1px solid var(--line, #E6DFD5)'
+                            }}>
+                              <h4 style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                color: 'var(--oxblood, #612C25)',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.08em',
+                                margin: '0 0 0.85rem'
+                              }}>
+                                Items Ordered ({order.items.length})
+                              </h4>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                {order.items.map((item, idx) => (
+                                  <div key={idx} style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    padding: '0.55rem 0.75rem',
+                                    background: 'var(--paper, #FAF7F2)',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--line, #E6DFD5)',
+                                    fontSize: '0.85rem',
+                                    color: 'var(--ink, #281713)'
+                                  }}>
+                                    <span style={{ fontWeight: 600 }}>
+                                      {safeStr(item.name || item.product_name || 'Product')}
+                                      {item.size ? ` (${safeStr(item.size)})` : ''}
+                                    </span>
+                                    <span style={{ fontWeight: 600, color: 'rgba(40, 23, 19, 0.7)' }}>
+                                      Qty: {safeStr(item.quantity || 1)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           <div style={{
                             background: 'white',
                             borderRadius: '12px',
                             padding: '1.5rem',
                             marginBottom: '1.25rem',
-                            border: '1px solid #e2e8f0'
+                            border: '1px solid var(--line, #E6DFD5)'
                           }}>
                             <h4 style={{
                               fontSize: '0.8rem',
@@ -601,7 +648,7 @@ export default function OrderHistory() {
                                   ? { background: navy, color: 'white' }
                                   : isActive
                                   ? { border: `2px solid ${navy}`, background: 'white', color: navy }
-                                  : { border: '2px solid #e2e8f0', background: 'white', color: '#94a3b8' })
+                                  : { border: '2px solid #E6DFD5', background: 'white', color: '#94a3b8' })
                               };
 
                               // Find timestamp from status_history if available
@@ -632,7 +679,7 @@ export default function OrderHistory() {
                                       top: '40px',
                                       bottom: '-2rem',
                                       width: '2px',
-                                      background: isCompleted ? navy : '#e2e8f0',
+                                      background: isCompleted ? navy : '#E6DFD5',
                                       zIndex: 1
                                     }} />
                                   )}
@@ -699,6 +746,7 @@ export default function OrderHistory() {
                               );
                             })}
                           </div>
+                          </>
                         );
                       })()}
 
@@ -711,7 +759,7 @@ export default function OrderHistory() {
                             <div key={idx} style={{
                               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                               padding: '0.75rem 1rem', background: 'white', borderRadius: '8px',
-                              border: '1px solid #e2e8f0', fontSize: '0.9rem'
+                              border: '1px solid #E6DFD5', fontSize: '0.9rem'
                             }}>
                               <span style={{ fontWeight: 600, color: navy }}>{itemName}</span>
                               <span style={{ color: '#64748b' }}>

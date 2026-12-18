@@ -394,6 +394,8 @@ export default function Products() {
               padding: '1.15rem',
               position: 'sticky',
               top: '84px',
+              maxHeight: 'calc(100vh - 104px)',
+              overflowY: 'auto',
             }}
           >
             {/* Categories */}

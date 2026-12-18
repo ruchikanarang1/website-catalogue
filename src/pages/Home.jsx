@@ -111,7 +111,10 @@ export default function Home({ onOpenAI }) {
         }
       }
     }
-    return Array.from(map.values()).slice(0, 5);
+    const all = Array.from(map.values());
+    const withImages = all.filter((c) => Boolean(c.image));
+    const list = withImages.length > 0 ? withImages : all;
+    return list.slice(0, 8);
   }, [featuredProducts]);
 
   const companyName = company?.name || 'Poonam Stainless Steel';
@@ -399,8 +402,8 @@ export default function Home({ onOpenAI }) {
               className="category-range-strip no-scrollbar"
               style={{
                 display: 'grid',
-                gridTemplateColumns: `repeat(${categories.length}, minmax(150px, 1fr))`,
-                gap: '1rem',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(135px, 1fr))',
+                gap: '0.85rem',
               }}
             >
               {categories.map((cat) => (
