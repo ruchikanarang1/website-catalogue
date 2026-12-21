@@ -42,7 +42,20 @@ export default defineConfig({
             purpose: 'maskable'
           }
         ]
-      }
+      },
+      workbox: {
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/(lh3\.googleusercontent\.com|.*\.supabase\.co\/storage)\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'product-images-cache',
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
     })
   ],
   build: {

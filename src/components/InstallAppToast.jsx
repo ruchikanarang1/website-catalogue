@@ -10,8 +10,9 @@ export default function InstallAppToast() {
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
+    const isInstalled = localStorage.getItem('pwa_installed') === 'true';
     const dismissed = sessionStorage.getItem('pwa_install_toast_dismissed');
-    if (isStandalone || dismissed) return;
+    if (isStandalone || isInstalled || dismissed) return;
 
     const ua = window.navigator.userAgent.toLowerCase();
     const iosDevice = /iphone|ipad|ipod/.test(ua);
@@ -45,6 +46,7 @@ export default function InstallAppToast() {
     }
 
     const handleAppInstalled = () => {
+      localStorage.setItem('pwa_installed', 'true');
       window.__deferredInstallPrompt = null;
       setVisible(false);
       setDeferredPrompt(null);
@@ -65,6 +67,7 @@ export default function InstallAppToast() {
     promptEvent.prompt();
     const { outcome } = await promptEvent.userChoice;
     if (outcome === 'accepted') {
+      localStorage.setItem('pwa_installed', 'true');
       setVisible(false);
     }
     window.__deferredInstallPrompt = null;

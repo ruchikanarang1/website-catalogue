@@ -5,6 +5,7 @@ import { detectAndLoadCompany } from '../lib/domainDetection';
 
 export default function ProductCard({ product, onAddToCart, onClick }) {
   const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [selectedSize, setSelectedSize] = useState('');
   const [currentImgIdx, setCurrentImgIdx] = useState(0);
@@ -135,12 +136,15 @@ Could you please provide the pricing and availability?`;
                 src={images[currentImgIdx]}
                 alt={product.name}
                 loading="lazy"
+                decoding="async"
+                onLoad={() => setImageLoaded(true)}
                 onError={() => setImageError(true)}
                 style={{
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  transition: 'transform 0.3s var(--ease-editorial)',
+                  opacity: imageLoaded ? 1 : 0,
+                  transition: 'opacity 0.25s ease, transform 0.3s var(--ease-editorial)',
                   transform: isHovered ? 'scale(1.03)' : 'scale(1)',
                 }}
               />
